@@ -1,3 +1,3 @@
-- Yavaş giriş düzeltildi: sayfa meşgulse giriş öncesi yenilenir, her kutuda uzun bekleme yapılmaz
-- Girişin kaç saniye sürdüğü Günlük'e yazılır
-- Günlük uzun listede takılmaz
+- Okuma tutmazsa bot saati hemen atlamaz: 3 dakikaya kadar denemeye devam eder, yarım dakikada düzelmezse alarm verir
+- Ön kontrol: çeyrekten 2 dakika önce ekran okunur; değerler görünmüyorsa saat kaçmadan alarm verir
+- Saat başında kademe ya da yağ boşsa giriş yapılmaz, alarm verir; 3 dakika içinde girilirse bot devam eder

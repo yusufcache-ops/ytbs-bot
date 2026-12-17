@@ -139,6 +139,7 @@ private fun StatusBadge(busy: Boolean) {
     val c = Lg.c
     val q = when {
         Auto.sessionLost -> Quad(c.danger.copy(alpha = 0.12f), c.dangerText, c.danger, "Oturum düştü")
+        Auto.warning.isNotEmpty() -> Quad(c.danger.copy(alpha = 0.12f), c.dangerText, c.danger, "Uyarı")
         Auto.missed.isNotEmpty() -> Quad(c.danger.copy(alpha = 0.12f), c.dangerText, c.danger, "Hata")
         busy -> Quad(c.identity.copy(alpha = 0.14f), c.identityText, c.identity, "Giriliyor")
         Auto.running -> Quad(c.identity.copy(alpha = 0.14f), c.identityText, c.identity, "Çalışıyor")
@@ -286,18 +287,19 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
             }
             if (open) {
                 // Uyarı: oturum düştü ya da saat girilemedi
-                if (Auto.sessionLost || Auto.missed.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.08f))
+                if (Auto.sessionLost || Auto.warning.isNotEmpty() || Auto.missed.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.08f))
                     .border(1.dp, c.danger.copy(alpha = 0.22f), RoundedCornerShape(12.dp)).padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(LgIcons.Alert, null, tint = c.dangerText, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(if (Auto.sessionLost) "YTBS oturumu düştü. Aşağıdaki sayfadan giriş yap; bot kaldığı yerden devam eder."
+                        else if (Auto.warning.isNotEmpty()) Auto.warning
                         else "${Auto.missed.joinToString(", ")}: ${Auto.missedWhy}",
                         style = LgType.bodySm.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Color(0xFF8E1A28), maxLines = 3,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (Alarm.ringing) Text("Sustur", style = LgType.caption, color = Color.White,
                         modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(10.dp)).background(c.danger).clickable { Alarm.stop() }.padding(horizontal = 10.dp, vertical = 8.dp))
-                    if (!Auto.sessionLost) Text("Tamam", style = LgType.caption, color = c.brandText,
+                    if (!Auto.sessionLost && Auto.warning.isEmpty()) Text("Tamam", style = LgType.caption, color = c.brandText,
                         modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(10.dp)).clickable { Auto.dismissMissed() }.padding(horizontal = 10.dp, vertical = 8.dp))
                 }
                 // Kademe ya da yağ girilmemiş: saat başı satırları eksik girilir
@@ -305,7 +307,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     .clickable(onClick = onSettings).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(LgIcons.Alert, null, tint = c.warningText, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Kademe ve yağ sıcaklığı girilmemiş; saat başı satırlarında boş kalır. Girmek için dokun.",
+                    Text("Kademe ve yağ sıcaklığı girilmemiş; saat başı girişi yapılmaz. Girmek için dokun.",
                         style = LgType.bodySm.copy(fontSize = 12.sp, lineHeight = 16.sp), color = c.warningText, modifier = Modifier.weight(1f))
                 }
                 // 2) Değerler: okunan değer kutuda görünür, elle de değiştirilebilir

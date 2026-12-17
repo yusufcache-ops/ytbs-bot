@@ -40,6 +40,22 @@ object Auto {
 
     fun dismissMissed() { missed = emptyList(); missedWhy = ""; Alarm.stop() }
 
+    /** Şu an süren sorun: çeyrekte okunamıyor ya da ön kontrol tutmadı. Düzelince kendiliğinden kalkar. */
+    var warning by mutableStateOf(""); private set
+
+    /** Süren sorunu göster ve alarm çal: saat kaçmadan düzeltilebilsin. */
+    private fun warn(text: String) {
+        if (warning.isEmpty()) app?.let { if (Settings.load(it).alarm) Alarm.start(it) }
+        warning = text
+    }
+
+    /** Sorun geçti: uyarıyı kaldır; başka sebep yoksa alarmı da sustur. */
+    private fun calm() {
+        if (warning.isEmpty()) return
+        warning = ""
+        if (!sessionLost && missed.isEmpty()) Alarm.stop()
+    }
+
     /** Bir saat girilemedi: kartı göster, alarm çal (elle girilmesi gerekir). */
     private fun miss(slot: String, why: String) {
         missed = (missed + slot).takeLast(8)
@@ -47,7 +63,6 @@ object Auto {
         app?.let { if (Settings.load(it).alarm) Alarm.start(it) }
     }
 
-    private const val READ_TRIES = 8          // PC: OKUMA_DENEME
     private const val READ_GAP_MS = 5_000L
     private const val KEEP_ALIVE_MS = 240_000L // PC: OTURUM_CANLI_TUT_SN
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -67,6 +82,7 @@ object Auto {
         if (!running) return
         running = false
         job?.cancel(); job = null
+        warning = ""
         Alarm.stop()
         Entry.note("Bot durduruldu.")
     }
@@ -96,6 +112,7 @@ object Auto {
         Entry.note("Bot başlatıldı: her çeyrekte ekrandan okuyup girecek.")
         // Çeyreğin ortasında başlatıldıysa o çeyreği atla, sıradakini bekle (PC botundaki gibi)
         var done: LocalDateTime? = LocalDateTime.now().let { if (it.minute % 15 == 0) null else quarter(it) }
+        var checkedFor: LocalDateTime? = null // ön kontrolü yapılan çeyrek
         var prev: Reading? = null
         var alive = SystemClock.elapsedRealtime()
         var checked = 0L
@@ -120,6 +137,10 @@ object Auto {
                     }
                 }
                 alive = SystemClock.elapsedRealtime()
+            } else if (late == PRECHECK_MIN && checkedFor != q && !Entry.busy) {
+                // Çeyrekten iki dakika önce ön kontrol: okunamıyorsa saat kaçmadan haber ver
+                checkedFor = q
+                runCatching { preCheck(ctx, q.plusMinutes(15)) }
             } else if (late in 2..12 && SystemClock.elapsedRealtime() - alive >= KEEP_ALIVE_MS && !Entry.busy) {
                 alive = SystemClock.elapsedRealtime()
                 runCatching { keepAlive() }
@@ -133,42 +154,91 @@ object Auto {
         }
     }
 
-    /** Bir dilim: oku, doğrula, gir. Giriş yapıldıysa (ya da test edildiyse) okunan değerleri döndürür. */
+    private const val PRECHECK_MIN = 13
+
+    /** Saat başı girişinde kademe ve yağ şart (test modu hariç). */
+    private fun trafoMissing(s: Settings, slot: LocalDateTime) = slot.minute == 0 && !s.testMode && (s.kademe.isBlank() || s.yag.isBlank())
+
+    /** Ekranı bir kez okur. Dönüş: okuma (yoksa null) ve tutmadıysa sebebi. */
+    private suspend fun readOnce(): Pair<com.lexi.ytbsbot.ocr.Scan?, String?> {
+        if (!Capture.active) return null to "ekran okuma kapalı"
+        val age = Capture.frameAgeMs()
+        if (age > STALE_MS && age != Long.MAX_VALUE)
+            return null to "ekran ${age / 60_000} dakikadır değişmedi (RustDesk donmuş ya da görünmüyor olabilir)"
+        val bmp = Capture.frame() ?: return null to "ekran görüntüsü gelmedi"
+        val scan = Reader.read(bmp).also { bmp.recycle() }
+        seen(scan)
+        return scan to if (scan.complete) null else "okunamadı: ${scan.missing} · ${scan.seen.take(140)}"
+    }
+
+    /** Sıradaki giriş için her şey hazır mı? Değilse alarm verir; düzelince uyarı kendiliğinden kalkar. */
+    private suspend fun preCheck(ctx: Context, next: LocalDateTime) {
+        val name = Values.slot(next)
+        var why: String? = null
+        for (i in 1..3) { // tek kare yanıltmasın
+            val (scan, w) = readOnce()
+            why = w ?: scan?.let { Values.check(Reading(it.yg!!, it.og!!, it.mw!!)) }
+            if (why == null) break
+            delay(2000)
+        }
+        val problems = listOfNotNull(why?.take(90), "kademe ya da yağ girilmemiş".takeIf { trafoMissing(Settings.load(ctx), next) })
+        if (problems.isEmpty()) { calm(); return }
+        Entry.note("Ön kontrol ($name): ${problems.joinToString("; ")}", LogLine.Kind.WARN)
+        warn("$name girişi için sorun var: ${problems.joinToString("; ")}. Çeyreğe kadar düzelt.")
+    }
+
+    /**
+     * Bir dilim: oku, doğrula, gir. Okuma tutmazsa (ya da saat başında kademe / yağ boşsa) gecikmeli giriş
+     * süresi boyunca denemeye devam eder; yarım dakikada düzelmezse alarm verir, süre dolunca saati atlar.
+     */
     private suspend fun runSlot(ctx: Context, slot: LocalDateTime, prev: Reading?): Reading? {
         val name = Values.slot(slot)
         // Başlat'a tam çeyrekte basıldıysa ekran okuma servisi henüz açılıyor olabilir: kısa süre bekle
         var waited = 0
         while (!Capture.active && waited < 10) { delay(1000); waited++ }
-        if (!Capture.active) { Entry.note("$name atlandı: ekran okuma kapalı.", LogLine.Kind.ERROR); miss(name, "Ekran okuma kapalı. Elle gir."); return null }
+        // Giriş için de süre kalsın diye gecikme sınırından biraz önce bırak
+        val deadline = slot.plusMinutes(LATE_MIN.toLong()).minusSeconds(20)
         var chosen: Reading? = null
         var pending: Reading? = null // şüpheli okuma, doğrulama bekliyor
         var why = "ekran görüntüsü gelmedi"
-        for (i in 1..READ_TRIES) {
-            val age = Capture.frameAgeMs()
-            val bmp = if (age > STALE_MS) null else Capture.frame()
-            val scan = bmp?.let { b -> Reader.read(b).also { b.recycle() } }
-            if (scan != null) seen(scan)
-            if (age > STALE_MS && age != Long.MAX_VALUE) {
-                // Ekran dakikalardır değişmedi: RustDesk donmuş ya da görünmüyor olabilir, eski değer girilmesin
-                why = "ekran ${age / 60_000} dakikadır değişmedi (RustDesk donmuş ya da görünmüyor olabilir)"
-            } else if (scan != null && scan.complete) {
+        var noTrafo = false
+        var tries = 0
+        while (true) {
+            tries++
+            noTrafo = trafoMissing(Settings.load(ctx), slot)
+            val (scan, w) = readOnce()
+            if (w != null) why = w
+            else if (scan != null) {
                 val r = Reading(scan.yg!!, scan.og!!, scan.mw!!)
                 val err = Values.check(r)
                 when {
                     err != null -> why = err
-                    !suspicious(prev, r) -> { chosen = r; break }
+                    !suspicious(prev, r) -> chosen = r
                     pending != null && agrees(pending, r) -> {
                         Entry.note("Ani değişim ikinci okumayla doğrulandı (YG ${r.yg}, OG ${r.og}).", LogLine.Kind.WARN)
-                        chosen = r; break
+                        chosen = r
                     }
                     else -> { pending = r; why = "ani değişim (YG ${r.yg}, OG ${r.og}), doğrulanıyor" }
                 }
-            } else if (scan != null) {
-                why = "okunamadı: ${scan.missing} · ${scan.seen.take(140)}"
             }
-            if (i < READ_TRIES) delay(READ_GAP_MS)
+            if (chosen != null && !noTrafo) break
+            if (!LocalDateTime.now().isBefore(deadline)) break
+            // Kademe / yağ eksikse hemen, okuma tutmuyorsa yarım dakika sonra haber ver; denemeye devam et
+            if (noTrafo && chosen != null) warn("$name: kademe ya da yağ girilmemiş. Ayarlar'dan gir; ${LATE_MIN} dakika içinde girilirse bot devam eder.")
+            else if (tries == 6) {
+                Entry.note("$name okunamıyor ($why); ${LATE_MIN} dakikaya kadar denenecek.", LogLine.Kind.WARN)
+                warn("$name değerleri okunamıyor: ${why.take(90)}. Deneniyor…")
+            }
+            if (noTrafo) chosen = null // değerler bayatlamasın: kademe girilince yeniden oku
+            delay(READ_GAP_MS)
+        }
+        calm()
+        if (noTrafo) {
+            Entry.note("$name atlandı: saat başı için kademe ya da yağ girilmemiş.", LogLine.Kind.ERROR)
+            miss(name, "Kademe ya da yağ girilmemiş. Ayarlar'dan girip bu saati elle gir."); return null
         }
         val r = chosen ?: run { Entry.note("$name atlandı: $why", LogLine.Kind.ERROR); miss(name, "Değerler okunamadı (${why.take(80)}). Elle gir."); return null }
+        if (tries > 1) Entry.note("$name: okuma $tries. denemede tuttu.", LogLine.Kind.WARN)
         Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}")
         val s = Settings.load(ctx)
         return when (val res = Entry.run(r, s.kademe, s.yag, s.testMode, slot)) {

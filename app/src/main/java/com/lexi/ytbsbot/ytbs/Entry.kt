@@ -101,8 +101,13 @@ object Entry {
         val hourly = now.minute / 15 == 0
         val boxes = Values.boxes(r, hourly, kademe, yag)
         note("$slot girişi başlıyor (YG ${r.yg}, OG ${r.og}, MW ${r.mw}${if (hourly) ", kademe ${kademe.ifBlank { "boş" }}, yağ ${yag.ifBlank { "boş" }}" else ""})${if (test) " · test" else ""}")
-        if (hourly && (kademe.isBlank() || yag.isBlank()))
-            note("Saat başı: Ayarlar'da kademe ya da yağ boş; bu kutular boş bırakılacak.", LogLine.Kind.WARN)
+        if (hourly && (kademe.isBlank() || yag.isBlank())) {
+            if (!test) {
+                note("Saat başı: Ayarlar'da kademe ya da yağ boş, giriş yapılmadı.", LogLine.Kind.ERROR)
+                return Result.Failed("Kademe ya da yağ girilmemiş. Ayarlar'dan girip tekrar dene.")
+            }
+            note("Saat başı: Ayarlar'da kademe ya da yağ boş (testte bu kutular boş bırakılır).", LogLine.Kind.WARN)
+        }
 
         // 1) Giriş satırı var mı? Yoksa sayfayı yükle; yine yoksa oturum düşmüş
         if (!Page.js("durum()").optBoolean("satir")) {
