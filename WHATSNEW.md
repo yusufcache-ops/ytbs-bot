@@ -1,2 +1,2 @@
-- Ana sayfa tasarımdaki gibi: Başlat / Durdur başlıkta, geri sayım, YG / OG / MW değer kartları ve okuma güveni
-- Güncelleme denetimi GitHub sınırına takılınca sürüm sayfasından bakar; denetlenemezse gerçek sebebi yazar
+- Kompakt ana sayfa: tek panelde durum, değerler ve bilgi satırı; YTBS sayfasına daha çok yer
+- Ayarlar'da İzinler bölümü: ekran okuma, bildirimler, pil tasarrufu muafiyeti, güncelleme kurma

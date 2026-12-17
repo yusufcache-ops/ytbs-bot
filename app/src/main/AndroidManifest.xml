@@ -6,6 +6,10 @@
     <!-- Ekran okuma (RustDesk'teki değerler): Android yalnızca ön plan servisinde izin verir -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Ekran okurken görünen bildirim (Android 13+ izin ister) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Ayarlar'dan pil tasarrufu muafiyeti istemek için -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Güncellemeyi uygulama içinden kurmak için -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
