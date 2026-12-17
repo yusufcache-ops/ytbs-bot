@@ -118,11 +118,14 @@ object Page {
     suspend fun ajaxIdle(timeoutMs: Long = 8000): Boolean {
         val end = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < end) {
-            if (js("durum()").optBoolean("ajaxBos", true)) return true
+            if (js("ajax()").optBoolean("bos", true)) return true
             delay(100)
         }
         return false
     }
+
+    /** Bekleyen isteklerin kısa özeti (teşhis): "2 istek, kuyruk dolu". */
+    suspend fun ajaxState(): String = js("ajax()").let { "${it.optInt("istek")} istek, kuyruk ${if (it.optBoolean("kuyruk")) "dolu" else "boş"}" }
 
     /** Odaklı kutuya gerçek tuş basışlarıyla yazar (Selenium send_keys gibi); seçili metni değiştirir. */
     fun type(text: String) {

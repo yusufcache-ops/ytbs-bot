@@ -31,6 +31,12 @@ window.YB = (function () {
     return j === 0 && p;
   }
   return {
+    // Hafif sorgu: yalnızca bekleyen istek var mı (sık sorulur)
+    ajax: function () {
+      var j = window.jQuery ? jQuery.active : 0;
+      var p = (window.PrimeFaces && PrimeFaces.ajax && PrimeFaces.ajax.Queue && PrimeFaces.ajax.Queue.isEmpty) ? PrimeFaces.ajax.Queue.isEmpty() : true;
+      return JSON.stringify({ bos: j === 0 && p, istek: j, kuyruk: !p });
+    },
     durum: function () {
       var s = satir(), k = kutular();
       return JSON.stringify({

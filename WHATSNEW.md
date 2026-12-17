@@ -1,4 +1,3 @@
-- Kaydetmeden önce on kutu birlikte yeniden okunur; kademe ya da yağ silinmişse yeniden yazılır, olmazsa kaydedilmez
-- Saat başı girişinde kademe ve yağ değerleri Günlük'e yazılır; kutu kilitliyse sebebi de
-- Ayarlar'da kademe ve yağ boşken örnek sayı görünmez; boşsa ana sayfada uyarı çıkar
-- Test modu Ayarlar'dan kaldırıldı (ana sayfada duruyor)
+- Yavaş giriş düzeltildi: sayfa meşgulse giriş öncesi yenilenir, her kutuda uzun bekleme yapılmaz
+- Girişin kaç saniye sürdüğü Günlük'e yazılır
+- Günlük uzun listede takılmaz

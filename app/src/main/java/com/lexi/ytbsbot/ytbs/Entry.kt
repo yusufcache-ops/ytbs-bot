@@ -96,6 +96,8 @@ object Entry {
 
     private suspend fun doRun(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime): Result {
         val slot = Values.slot(now)
+        val started = android.os.SystemClock.elapsedRealtime()
+        fun took() = "${(android.os.SystemClock.elapsedRealtime() - started + 500) / 1000} sn"
         val hourly = now.minute / 15 == 0
         val boxes = Values.boxes(r, hourly, kademe, yag)
         note("$slot girişi başlıyor (YG ${r.yg}, OG ${r.og}, MW ${r.mw}${if (hourly) ", kademe ${kademe.ifBlank { "boş" }}, yağ ${yag.ifBlank { "boş" }}" else ""})${if (test) " · test" else ""}")
@@ -118,10 +120,21 @@ object Entry {
             if (!Page.reload()) return Result.Failed("Sayfa yenilenemedi")
         }
 
+        // 2b) Sayfada takılı kalmış bir istek varsa (site yanıt vermemiş) temiz sayfayla başla:
+        // PrimeFaces istekleri sıraya koyar; takılı istek varken "+" isteği de sırada bekler ve kayıt yapılmaz.
+        if (!Page.ajaxIdle(4000)) {
+            note("Sayfa meşgul (${Page.ajaxState()}), yenileniyor…", LogLine.Kind.WARN)
+            if (!Page.reload()) return Result.Failed("Sayfa yenilenemedi")
+        }
+
         // 3) Kutuları tek tek yaz ve doğrula
         var ok = false
+        // Site isteklerini bitirmiyorsa her kutuda uzun beklemek girişi dakikalarca uzatır: ilk zaman aşımından
+        // sonra kısa bekle. Kutular kaydetmeden önce topluca yeniden okunduğu için güvenlik azalmaz.
+        var slow = false
+        suspend fun settle(ms: Long) { if (!Page.ajaxIdle(if (slow) 700 else ms)) { if (!slow) note("Sayfa isteklerini bitirmiyor (${Page.ajaxState()}); beklemeler kısaltıldı.", LogLine.Kind.WARN); slow = true } }
         for (attempt in 1..TRIES) {
-            Page.ajaxIdle()
+            settle(5000)
             val bad = mutableListOf<Int>()
             d = Page.js("durum()")
             val info = d.optJSONArray("kutular")
@@ -137,14 +150,14 @@ object Entry {
                     continue
                 }
                 if (!writeBox(i, want)) bad += i
-                Page.ajaxIdle(5000)
+                settle(5000)
                 delay(150)
             }
             Page.js("birak()")
             // Son kontrol: kutular yazıldıktan sonra site satırı yenileyip bir değeri silmiş olabilir.
             // Kaydetmeden önce on kutuyu birlikte yeniden oku (kademe ve yağ dahil).
             if (bad.isEmpty()) {
-                Page.ajaxIdle(5000); delay(300)
+                settle(5000); delay(300)
                 val now2 = Page.js("durum()").optJSONArray("kutular")
                 if (now2 == null || now2.length() < 10) bad += 0
                 else for (i in 0 until 10) {
@@ -170,7 +183,7 @@ object Entry {
             if (!test) { note("Yanlış dilim! Seçili $sel, beklenen $slot. \"+\" düğmesine basılmadı.", LogLine.Kind.ERROR); return Result.Failed("Yanlış dilim") }
             note("Seçili $sel, beklenen $slot (testte bilgi).", LogLine.Kind.WARN)
         }
-        if (test) { note("Test: kutular dolduruldu ve doğrulandı, \"+\" düğmesine basılmadı.", LogLine.Kind.OK); return Result.Tested(slot) }
+        if (test) { note("Test: kutular dolduruldu ve doğrulandı, \"+\" düğmesine basılmadı (${took()}).", LogLine.Kind.OK); return Result.Tested(slot) }
 
         // 5) Kaydet, tabloda doğrula, sayfayı yenile
         val k = Page.js("kaydet()")
@@ -181,7 +194,7 @@ object Entry {
         Page.reload()
         if (verified == null) verified = verify(slot, boxes, tries = 3)
         return when (verified) {
-            true -> { note("$slot kaydedildi ve tabloda doğrulandı.", LogLine.Kind.OK); Result.Saved(slot) }
+            true -> { note("$slot kaydedildi ve tabloda doğrulandı (${took()}).", LogLine.Kind.OK); Result.Saved(slot) }
             false -> { note("$slot satırı sitede FARKLI değerlerle kayıtlı! Elle kontrol et.", LogLine.Kind.ERROR); Result.Failed("Satır sitede farklı değerlerle kayıtlı, kontrol et.") }
             null -> { note("$slot satırı kayıt sonrası tabloda bulunamadı. Elle kontrol et.", LogLine.Kind.ERROR); Result.Failed("Kayıt tabloda doğrulanamadı, kontrol et.") }
         }

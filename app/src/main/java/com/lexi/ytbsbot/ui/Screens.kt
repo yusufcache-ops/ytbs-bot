@@ -490,16 +490,15 @@ fun LogScreen(onBack: () -> Unit) {
             }
             val today = Entry.today()
             val list = Entry.log.filter { filter.isEmpty() || it.kind.name == filter }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                if (list.isEmpty()) Text(if (Entry.log.isEmpty()) "Henüz kayıt yok. Girişler burada görünecek." else "Bu türde kayıt yok.",
-                    style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint, modifier = Modifier.padding(vertical = 10.dp))
-                var day: String? = null
-                list.forEach { l ->
-                    if (l.day != day) {
-                        day = l.day
+            if (list.isEmpty()) Text(if (Entry.log.isEmpty()) "Henüz kayıt yok. Girişler burada görünecek." else "Bu türde kayıt yok.",
+                style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint, modifier = Modifier.padding(vertical = 10.dp))
+            // Yalnızca ekrandaki satırlar çizilir (500 kayıtta da akıcı kalsın)
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                items(list.size) { n ->
+                    val l = list[n]
+                    if (n == 0 || list[n - 1].day != l.day)
                         Text(if (l.day.isBlank() || l.day == today) "Bugün" else l.day, style = LgType.caption.copy(fontSize = 10.sp, lineHeight = 12.sp), color = c.inkFaint,
                             modifier = Modifier.padding(top = 8.dp, bottom = 1.dp))
-                    }
                     Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
                         Text(l.time, style = LgType.numSm.copy(fontSize = 11.sp, lineHeight = 16.sp), color = c.inkFaint)
                         Box(Modifier.padding(start = 7.dp, end = 7.dp, top = 5.dp)) { Dot(kindColor(l.kind), 5) }
