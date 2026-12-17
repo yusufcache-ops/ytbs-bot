@@ -13,16 +13,27 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import kotlin.coroutines.resume
 
+/**
+ * Bot yazarken ekran klavyesi açılmasın diye: [quiet] açıkken WebView kendini yazı alanı olarak bildirmez,
+ * Android de klavye göstermez. Tuşlar yine sayfaya gider (fiziksel klavye gibi). Sen elle yazarken klavye normal açılır.
+ */
+private class QuietWebView(ctx: Context) : WebView(ctx) {
+    var quiet = false
+    override fun onCheckIsTextEditor(): Boolean = if (quiet) false else super.onCheckIsTextEditor()
+    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? =
+        if (quiet) null else super.onCreateInputConnection(outAttrs)
+}
+
 /** Uygulama içindeki YTBS sayfası. Tek örnek; ekran değişse de oturum kaybolmasın diye uygulama boyunca yaşar. */
 @SuppressLint("SetJavaScriptEnabled", "StaticFieldLeak")
 object Page {
     const val HOME = "https://ytbs.teias.gov.tr/ytbs/YTBSAnaSayfa.jsf"
 
-    private var web: WebView? = null
+    private var web: QuietWebView? = null
     private var helpers = ""
     @Volatile var loading = false; private set
 
-    fun view(ctx: Context): WebView = web ?: WebView(ctx.applicationContext).also { w ->
+    fun view(ctx: Context): WebView = web ?: QuietWebView(ctx.applicationContext).also { w ->
         helpers = ctx.assets.open("ytbs.js").bufferedReader().readText()
         // Yükseklik "içeriğe göre" kalırsa WebView sayfaya ekran yüksekliğini 0 bildirir;
         // YTBS'nin ekran yüksekliğine göre boyutlanan ölçüm tablosu görünmez olur (satırlar sayfada vardır ama çizilmez).
@@ -127,9 +138,24 @@ object Page {
     /** Bekleyen isteklerin kısa özeti (teşhis): "2 istek, kuyruk dolu". */
     suspend fun ajaxState(): String = js("ajax()").let { "${it.optInt("istek")} istek, kuyruk ${if (it.optBoolean("kuyruk")) "dolu" else "boş"}" }
 
+    /**
+     * Bot yazmaya başlarken açılır, bitince kapanır: bu sürede klavye açılmaz.
+     * Açılırken klavye zaten açıksa (sen bir kutuya dokunmuştun) kapatılır.
+     */
+    fun quiet(on: Boolean) {
+        val v = web ?: return
+        if (v.quiet == on) return
+        v.quiet = on
+        val imm = v.context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        imm.restartInput(v)
+        if (on) imm.hideSoftInputFromWindow(v.windowToken, 0)
+    }
+
     /** Odaklı kutuya gerçek tuş basışlarıyla yazar (Selenium send_keys gibi); seçili metni değiştirir. */
     fun type(text: String) {
         val v = w(); v.requestFocus()
+        if (web?.quiet == true) // yine de açılmaya kalkarsa kapat
+            (v.context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0)
         if (text.isEmpty()) {
             key(v, KeyEvent.KEYCODE_DEL)
             return

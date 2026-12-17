@@ -1,1 +1,1 @@
-- Bot bildirimi artık canlı durum gösterir: son girişin sonucu ve sıradaki giriş saati (ör. Son 22:45 kaydedildi · Sıradaki 23:00)
+- Bot değerleri yazarken ekran klavyesi artık açılmaz; YTBS sayfasına elle yazarken klavye normal açılır

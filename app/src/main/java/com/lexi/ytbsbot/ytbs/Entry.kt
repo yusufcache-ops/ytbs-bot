@@ -85,13 +85,14 @@ object Entry {
     suspend fun run(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime = LocalDateTime.now()): Result {
         if (busy) return Result.Failed("Önceki giriş sürüyor")
         busy = true
+        Page.quiet(true) // yazarken ekran klavyesi açılmasın
         try {
             val res = try { doRun(r, kademe, yag, test, now) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { note("Beklenmeyen hata: ${e.message ?: e.javaClass.simpleName}", LogLine.Kind.ERROR); Result.Failed("Beklenmeyen hata, Günlük'e bak.") }
             last = Last(Values.slot(now), r, res)
             return res
-        } finally { busy = false }
+        } finally { busy = false; Page.quiet(false) }
     }
 
     private suspend fun doRun(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime): Result {
