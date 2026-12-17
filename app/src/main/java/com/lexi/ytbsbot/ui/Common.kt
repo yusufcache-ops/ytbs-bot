@@ -164,14 +164,14 @@ fun timeText(text: String) = androidx.compose.ui.text.buildAnnotatedString {
 @Composable
 fun LgToggle(on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val c = Lg.c
-    val x by androidx.compose.animation.core.animateDpAsState(if (on) 21.dp else 3.dp, tween(Lg.durFast), label = "toggle")
+    val x by androidx.compose.animation.core.animateDpAsState(if (on) 23.dp else 3.dp, tween(Lg.durBase), label = "toggle")
     val bg by animateColorAsState(if (on) c.brand else c.track, tween(Lg.durBase), label = "toggleBg")
     Box(
-        Modifier.width(44.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(bg)
+        Modifier.width(52.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(bg)
             .alpha(if (enabled) 1f else 0.4f).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.padding(start = x).size(20.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White))
+        Box(Modifier.padding(start = x).size(26.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White))
     }
 }
 

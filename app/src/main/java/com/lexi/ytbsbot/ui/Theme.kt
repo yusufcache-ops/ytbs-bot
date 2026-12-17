@@ -80,6 +80,12 @@ data class LgColors(
     val inputBorder: Color,
     val track: Color,
     val window: Color,
+    // YTBS Bot kimliği (Claude Design)
+    val identity: Color = Color(0xFF0FB5D4),
+    val identityText: Color = Color(0xFF0A6F8C),
+    val testStrip: Color = Color(0xFFFFE9BF),
+    val testStripText: Color = Color(0xFF8A4F00),
+    val idle: Color = Color(0xFF8A94AD),
 )
 
 /* Akış: One UI tarzı açık cam tema (Akış tasarım değerleri). */
@@ -91,28 +97,28 @@ val AkisTokens = LgColors(
     glassBorder = Color.White.copy(alpha = 0.75f),
     glassHighlight = Color.White.copy(alpha = 0.95f),
     ink = Color(0xFF0E1A33),
-    inkMuted = Color(0xFF4A5878),
-    inkFaint = Color(0xFF5F6B85),
+    inkMuted = Color(0xFF4A5672),
+    inkFaint = Color(0xFF5A6785),
     brand = Color(0xFF2F6BF0),
     brandSoft = Color(0xFF6FA4FF),
     brandDeep = Color(0xFF2F6BF0).copy(alpha = 0.12f),  // etkin sekme, ikon kutusu
     brandSolid = Color(0xFF2F6BF0),
     onBrand = Color.White,
-    brandText = Color(0xFF2459D9),
-    onBrandDeep = Color(0xFF2459D9),
-    glow1 = Color(0xFFA9C8FF).copy(alpha = 0.80f),     // açık mavi leke
-    glow2 = Color(0xFF9EE7EF).copy(alpha = 0.60f),     // camgöbeği leke
-    glow3 = Color(0xFFDCD3FF).copy(alpha = 0.65f),     // lavanta leke
-    success = Color(0xFF1FA463),
-    warning = Color(0xFFE89A00),
+    brandText = Color(0xFF2F5FD0),
+    onBrandDeep = Color(0xFF2F5FD0),
+    glow1 = Color(0xFFBCD3FF).copy(alpha = 0.85f),     // açık mavi leke
+    glow2 = Color(0xFFAEEFF4).copy(alpha = 0.80f),     // camgöbeği leke
+    glow3 = Color(0xFFDDD5FF).copy(alpha = 0.70f),     // lavanta leke
+    success = Color(0xFF1E9E5A),
+    warning = Color(0xFFF2A516),
     danger = Color(0xFFD93445),
-    successText = Color(0xFF127A48),
-    warningText = Color(0xFF8F5300),
-    dangerText = Color(0xFFB02536),
+    successText = Color(0xFF17804A),
+    warningText = Color(0xFF9A5B00),
+    dangerText = Color(0xFFB42334),
     divider = Color(0xFF0E1A33).copy(alpha = 0.07f),
     inputBorder = Color(0xFF0E1A33).copy(alpha = 0.08f),
     track = Color(0xFF0E1A33).copy(alpha = 0.16f),
-    window = Color.White.copy(alpha = 0.86f),
+    window = Color.White,
 )
 
 val LocalLg = staticCompositionLocalOf { AkisTokens }
@@ -147,8 +153,8 @@ object Lg {
 
 // --- Yazı (kalın yok; en fazla 500) ---
 
-private val Inter = FontFamily(Font(R.font.inter_regular, FontWeight.Normal), Font(R.font.inter_medium, FontWeight.Medium))
-private val JetBrainsMono = FontFamily(Font(R.font.jetbrainsmono_regular, FontWeight.Normal))
+val Inter = FontFamily(Font(R.font.inter_regular, FontWeight.Normal), Font(R.font.inter_medium, FontWeight.Medium))
+val JetBrainsMono = FontFamily(Font(R.font.jetbrainsmono_regular, FontWeight.Normal))
 
 object LgType {
     val hero = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 40.sp, lineHeight = 48.sp)          // büyük başlık

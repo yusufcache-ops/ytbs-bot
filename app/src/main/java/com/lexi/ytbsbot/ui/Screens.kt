@@ -54,6 +54,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.lexi.ytbsbot.BuildConfig
 import com.lexi.ytbsbot.data.Settings
 import com.lexi.ytbsbot.update.UpdateState
@@ -120,9 +124,48 @@ private fun Progress(label: String, value: Float) {
     }
 }
 
-/** Ana ekran: üstte bot paneli, altta canlı YTBS sayfası. */
+/** Durum rozeti: hap, renkli nokta. */
 @Composable
-fun BotScreen() {
+private fun StatusBadge(test: Boolean, busy: Boolean) {
+    val c = Lg.c
+    val (bg, fg, dot, label) = when {
+        busy -> listOf(c.identity.copy(alpha = 0.14f), c.identityText, c.identity, "Giriliyor")
+        test -> listOf(c.warning.copy(alpha = 0.16f), c.warningText, c.warning, "Test modu")
+        else -> listOf(c.success.copy(alpha = 0.14f), c.successText, c.success, "Hazır")
+    }.let { Quad(it[0] as Color, it[1] as Color, it[2] as Color, it[3] as String) }
+    Row(Modifier.height(22.dp).clip(RoundedCornerShape(999.dp)).background(bg).padding(start = 8.dp, end = 9.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Dot(dot, 7)
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = LgType.caption, color = fg, maxLines = 1)
+    }
+}
+
+private data class Quad(val a: Color, val b: Color, val c: Color, val d: String)
+
+/** Başlıktaki uygulama karosu: mavi → turkuaz gradyan, beyaz glif. */
+@Composable
+private fun AppTile(size: Int) {
+    Box(Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.3f).dp))
+        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2F6BF0), Color(0xFF12C2D8)))),
+        contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.lexi.ytbsbot.R.drawable.ic_glyph), null,
+            Modifier.size((size * 0.6f).dp))
+    }
+}
+
+/** Kare ikon butonu (40 dp). */
+@Composable
+private fun IconBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.5f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        androidx.compose.material3.Icon(icon, label, tint = Color(0xFF34405C), modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Ana ekran: üstte test şeridi ve bot paneli, altta canlı YTBS sayfası. */
+@Composable
+fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
     val c = Lg.c
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -144,66 +187,139 @@ fun BotScreen() {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        // Bot paneli
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().glass(c, RoundedCornerShape(Lg.radiusCard)).padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("YTBS Bot", style = LgType.heading, color = c.ink, modifier = Modifier.weight(1f))
-                if (s.testMode) Text("Test modu", style = LgType.caption, color = c.warningText,
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(c.warning.copy(alpha = 0.15f)).padding(horizontal = 10.dp, vertical = 4.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (open) "Daralt" else "Aç", style = LgType.section, color = c.brandText,
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { open = !open }.padding(horizontal = 10.dp, vertical = 6.dp))
-            }
-            val last = Entry.log.firstOrNull()
-            if (last != null) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Dot(kindColor(last.kind))
-                Spacer(Modifier.width(8.dp))
-                Text("${last.time}  ${last.text}", style = LgType.bodySm, color = c.inkMuted, maxLines = 2)
-            }
-            Expandable(open) {
-                Column {
-                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Num("YG kV", yg, "161,28", Modifier.weight(1f)) { yg = it }
-                        Num("OG kV", og, "32,44", Modifier.weight(1f)) { og = it }
-                        Num("MW", mw, "7,9", Modifier.weight(1f)) { mw = it }
-                    }
-                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Test modu", style = LgType.body, color = c.ink)
-                            Text("Açıkken \"+\" düğmesine basılmaz", style = LgType.bodySm, color = c.inkFaint)
-                        }
-                        LgToggle(s.testMode) { s = s.copy(testMode = !s.testMode).also { it.save(ctx) } }
-                    }
-                    LgButton(if (Entry.busy) "Giriliyor…" else if (s.testMode) "Test et (${Values.slot(java.time.LocalDateTime.now())})" else "Şimdi gir (${Values.slot(java.time.LocalDateTime.now())})",
-                        { enter() }, Modifier.padding(top = 10.dp), kind = BtnKind.PRIMARY, enabled = !Entry.busy)
-                    // Son günlük satırları
-                    Column(Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(max = 140.dp).verticalScroll(rememberScrollState())) {
-                        Entry.log.take(30).forEach { l ->
-                            Row(Modifier.padding(vertical = 2.dp)) {
-                                Text(l.time, style = LgType.numSm, color = c.inkFaint)
-                                Spacer(Modifier.width(8.dp))
-                                Text(l.text, style = LgType.bodySm, color = kindText(l.kind))
-                            }
-                        }
+        // Test modu şeridi: panel daraltılmış olsa da görünür
+        if (s.testMode) Row(Modifier.fillMaxWidth().background(c.testStrip).padding(horizontal = 16.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(LgIcons.Flask, null, tint = c.testStripText, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Test modu açık", style = LgType.caption, color = c.testStripText)
+            Text(" · Kutular doldurulur, + basılmaz", style = LgType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
+                color = c.testStripText, maxLines = 1)
+        }
+
+        val slot = Values.slot(java.time.LocalDateTime.now())
+        if (open) Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Başlık
+            Row(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                AppTile(36)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("YTBS Bot", style = LgType.heading.copy(fontSize = 16.sp, lineHeight = 20.sp), color = c.ink)
+                    Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        StatusBadge(s.testMode, Entry.busy)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Nizip OSB Mobil TM", style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
+                IconBtn(LgIcons.ListIcon, "Günlük", onLog)
+                Spacer(Modifier.width(8.dp))
+                IconBtn(LgIcons.Settings, "Ayarlar", onSettings)
             }
+            // Son giriş
+            val last = Entry.last
+            if (last != null) Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val ok = last.result is com.lexi.ytbsbot.ytbs.Result.Saved || last.result is com.lexi.ytbsbot.ytbs.Result.Tested
+                val col = if (ok) c.success else c.danger
+                Box(Modifier.size(22.dp).clip(RoundedCornerShape(999.dp)).background(col.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(if (ok) LgIcons.Check else LgIcons.Alert, null, tint = col, modifier = Modifier.size(14.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                val b = when (val r = last.result) {
+                    is com.lexi.ytbsbot.ytbs.Result.Saved -> "kaydedildi"
+                    is com.lexi.ytbsbot.ytbs.Result.Tested -> "test edildi"
+                    is com.lexi.ytbsbot.ytbs.Result.Failed -> r.reason
+                    com.lexi.ytbsbot.ytbs.Result.LoggedOut -> "oturum kapalı"
+                }
+                Text("Son giriş ", style = LgType.bodySm, color = c.inkFaint)
+                Text(last.slot, style = LgType.version.copy(fontSize = 13.sp), color = c.ink)
+                Text(" ${last.r.yg} · ${last.r.og} · ${last.r.mw}", style = LgType.bodySm, color = c.ink, maxLines = 1)
+                Text(" · $b", style = LgType.bodySm, color = if (ok) c.successText else c.dangerText, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            // Elle giriş ve test modu
+            Column(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Num("YG kV", yg, "161,28", Modifier.weight(1f)) { yg = it }
+                    Num("OG kV", og, "32,44", Modifier.weight(1f)) { og = it }
+                    Num("MW", mw, "7,9", Modifier.weight(1f)) { mw = it }
+                    LgButton(if (Entry.busy) "Giriliyor…" else if (s.testMode) "Test et $slot" else "Şimdi gir $slot",
+                        { enter() }, Modifier.weight(1.4f), kind = BtnKind.PRIMARY, enabled = !Entry.busy)
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Test modu", style = LgType.section, color = c.ink)
+                        Text("Açıkken kutular doldurulur, + basılmaz", style = LgType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = c.inkFaint)
+                    }
+                    LgToggle(s.testMode) { s = s.copy(testMode = !s.testMode).also { it.save(ctx) } }
+                }
+            }
+        } else Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp).fillMaxWidth().height(52.dp)
+            .glass(c, RoundedCornerShape(18.dp)).padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Daraltılmış panel
+            AppTile(30)
+            Spacer(Modifier.width(10.dp))
+            StatusBadge(s.testMode, Entry.busy)
+            Spacer(Modifier.width(10.dp))
+            Text(slot, style = LgType.version, color = c.ink)
+            val l = Entry.last
+            Text(if (l != null) "${l.r.yg} · ${l.r.og} · ${l.r.mw}" else "", style = LgType.numSm, color = c.inkMuted, maxLines = 1,
+                textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+            IconBtn(LgIcons.ChevronDown, "Paneli genişlet") { open = true }
         }
+
+        // Daralt / genişlet tutamacı
+        Box(Modifier.fillMaxWidth().height(24.dp).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { open = !open },
+            contentAlignment = Alignment.Center) {
+            Box(Modifier.width(40.dp).height(5.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xFFB9C1D2)))
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(Color(0xFF0E1A33).copy(alpha = 0.1f)))
+        }
+
         // Canlı YTBS sayfası
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 100.dp)
-            .clip(RoundedCornerShape(Lg.radiusLg)).background(Color.White)) {
+        Column(Modifier.weight(1f).fillMaxWidth().background(Color.White)) {
+            Row(Modifier.fillMaxWidth().height(36.dp).background(Color(0xFFF6F7FA)).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(LgIcons.Lock, null, tint = c.inkMuted, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("ytbs.teias.gov.tr", style = LgType.numSm, color = c.inkMuted, modifier = Modifier.weight(1f), maxLines = 1)
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).clickable { YtbsPage.view(ctx).loadUrl(YtbsPage.HOME) },
+                    contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(LgIcons.Refresh, "Sayfayı yenile", tint = c.inkMuted, modifier = Modifier.size(16.dp))
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE4E8EF)))
             androidx.compose.ui.viewinterop.AndroidView(
                 factory = { context -> YtbsPage.view(context).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
             )
         }
     }
 }
 
+/** Değer alanı: küçük etiket, 42 dp beyaz kutu, JetBrains Mono. */
 @Composable
 private fun Num(label: String, value: String, hint: String, modifier: Modifier, onChange: (String) -> Unit) {
-    LgTextField(label, value, { v -> onChange(v.filter { it.isDigit() || it == ',' || it == '.' }) }, modifier,
-        placeholder = hint, keyboardType = KeyboardType.Decimal)
+    val c = Lg.c
+    val shape = RoundedCornerShape(12.dp)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = LgType.caption.copy(fontSize = 11.sp), color = c.inkMuted)
+        androidx.compose.foundation.text.BasicTextField(
+            value, { v -> onChange(v.filter { it.isDigit() || it == ',' || it == '.' }) }, singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            textStyle = LgType.version.copy(fontSize = 15.sp, color = c.ink),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(c.brand),
+            modifier = Modifier.fillMaxWidth().height(42.dp).clip(shape).background(Color.White.copy(alpha = 0.85f))
+                .border(1.dp, Color(0xFF0E1A33).copy(alpha = 0.12f), shape),
+            decorationBox = { inner ->
+                Box(Modifier.fillMaxSize().padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(hint, style = LgType.version.copy(fontSize = 15.sp), color = c.inkFaint.copy(alpha = 0.6f))
+                    inner()
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -213,32 +329,114 @@ private fun kindColor(k: LogLine.Kind): Color = when (k) {
 
 @Composable
 private fun kindText(k: LogLine.Kind): Color = when (k) {
-    LogLine.Kind.OK -> Lg.c.successText; LogLine.Kind.WARN -> Lg.c.warningText; LogLine.Kind.ERROR -> Lg.c.dangerText; LogLine.Kind.INFO -> Lg.c.inkMuted
+    LogLine.Kind.OK -> Lg.c.successText; LogLine.Kind.WARN -> Lg.c.warningText; LogLine.Kind.ERROR -> Lg.c.dangerText; LogLine.Kind.INFO -> Lg.c.brandText
+}
+
+private fun kindName(k: LogLine.Kind) = when (k) {
+    LogLine.Kind.OK -> "Başarılı"; LogLine.Kind.WARN -> "Uyarı"; LogLine.Kind.ERROR -> "Hata"; LogLine.Kind.INFO -> "Bilgi"
+}
+
+/** Alt ekran başlığı: geri, başlık, sağda isteğe bağlı eylem. */
+@Composable
+private fun SubPage(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val c = Lg.c
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBtn(LgIcons.Back, "Geri", onBack)
+            Spacer(Modifier.width(10.dp))
+            Text(title, style = LgType.window.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink, modifier = Modifier.weight(1f))
+            action?.invoke()
+        }
+        content()
+    }
+}
+
+/** Ayar grubu: başlık ve 22 dp köşeli cam kart. */
+@Composable
+private fun Group(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Text(title, style = LgType.section.copy(fontSize = 13.sp), color = Lg.c.inkMuted, modifier = Modifier.padding(start = 18.dp, top = 16.dp, bottom = 10.dp))
+    Column(Modifier.fillMaxWidth().glass(Lg.c, RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 4.dp), content = content)
+}
+
+/** Günlük: girişlerin kaydı, Tümü / Hatalar süzgeci. */
+@Composable
+fun LogScreen(onBack: () -> Unit) {
+    val c = Lg.c
+    var errorsOnly by rememberSaveable { mutableStateOf(false) }
+    SubPage("Günlük", onBack, action = {
+        Text("Temizle", style = LgType.section, color = c.brandText,
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { Entry.log.clear() }.padding(horizontal = 12.dp, vertical = 10.dp))
+    }) {
+        val saved = Entry.log.count { it.kind == LogLine.Kind.OK }
+        val errs = Entry.log.count { it.kind == LogLine.Kind.ERROR }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Başarılı" to saved, "Hata" to errs, "Toplam" to Entry.log.size).forEach { (k, v) ->
+                Column(Modifier.weight(1f).glass(c, RoundedCornerShape(16.dp)).padding(12.dp)) {
+                    Text(k, style = LgType.caption, color = c.inkMuted)
+                    Text("$v", style = LgType.numLg.copy(fontSize = 24.sp), color = c.ink)
+                }
+            }
+        }
+        Row(Modifier.padding(vertical = 12.dp).clip(RoundedCornerShape(14.dp)).background(c.glassFillStrong).padding(3.dp)) {
+            listOf(false to "Tümü", true to "Hatalar").forEach { (v, t) ->
+                val on = errorsOnly == v
+                Text(t, style = LgType.section, color = if (on) c.ink else c.inkMuted,
+                    modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(if (on) Color.White else Color.Transparent)
+                        .clickable { errorsOnly = v }.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+        }
+        val list = Entry.log.filter { !errorsOnly || it.kind == LogLine.Kind.ERROR || it.kind == LogLine.Kind.WARN }
+        Column(Modifier.weight(1f).fillMaxWidth().glass(c, RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
+            if (list.isEmpty()) Text("Henüz kayıt yok. Girişler burada görünecek.", style = LgType.bodySm, color = c.inkFaint,
+                modifier = Modifier.padding(vertical = 16.dp))
+            list.forEachIndexed { i, l ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(l.time, style = LgType.version.copy(fontSize = 13.sp), color = c.inkMuted)
+                    Spacer(Modifier.width(10.dp))
+                    Dot(kindColor(l.kind), 7)
+                    Spacer(Modifier.width(8.dp))
+                    Text(l.text, style = LgType.bodySm, color = c.ink, modifier = Modifier.weight(1f))
+                    Text(kindName(l.kind), style = LgType.caption, color = kindText(l.kind))
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
 }
 
 /** Ayarlar: her değişiklik anında kaydedilir. */
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onBack: () -> Unit) {
     val c = Lg.c
     val ctx = LocalContext.current
     var s by remember { mutableStateOf(Settings.load(ctx)) }
     fun set(n: Settings) { s = n; n.save(ctx) }
 
-    Page(title = "Ayarlar") {
-        Section("Trafo (saat başı satırı)") {
-            LgTextField("Kademe", s.kademe, { set(s.copy(kademe = it.trim())) }, keyboardType = KeyboardType.Decimal)
-            LgTextField("Yağ sıcaklığı (°C)", s.yag, { set(s.copy(yag = it.trim())) }, Modifier.padding(top = Lg.space3), keyboardType = KeyboardType.Decimal)
-            Text("Günde bir kez gir; gün boyu saat başı satırlarında kullanılır.", style = LgType.bodySm, color = c.inkFaint, modifier = Modifier.padding(top = 8.dp))
+    SubPage("Ayarlar", onBack) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            Group("Trafo") {
+                Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LgTextField("Kademe", s.kademe, { set(s.copy(kademe = it.trim())) }, Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
+                    LgTextField("Yağ sıcaklığı (°C)", s.yag, { set(s.copy(yag = it.trim())) }, Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
+                }
+                Text("Saat başı satırlarına girilir; gün boyu kullanılır.", style = LgType.bodySm, color = c.inkFaint, modifier = Modifier.padding(bottom = 12.dp))
+            }
+            Group("Giriş") {
+                ToggleRow("Test modu", s.testMode, desc = "Kutular doldurulur, + basılmaz") { set(s.copy(testMode = it)) }
+            }
+            Group("Tablet") {
+                ToggleRow("Ekran açık kalsın", s.keepScreenOn, desc = "Uygulama açıkken ekran kararmaz") { set(s.copy(keepScreenOn = it)) }
+            }
+            Group("Uygulama") {
+                Row(Modifier.padding(vertical = 12.dp)) {
+                    Text("Sürüm", style = LgType.body, color = c.ink, modifier = Modifier.weight(1f))
+                    Text(BuildConfig.VERSION_NAME, style = LgType.version, color = c.inkMuted)
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                Column(Modifier.padding(vertical = 12.dp)) { UpdateSection() }
+            }
         }
-        Section("Giriş") {
-            ToggleRow("Test modu", s.testMode, desc = "Kutular doldurulur, \"+\" düğmesine basılmaz") { set(s.copy(testMode = it)) }
-        }
-        Section("Tablet") {
-            ToggleRow("Ekran açık kalsın", s.keepScreenOn) { set(s.copy(keepScreenOn = it)) }
-        }
-        Section("Uygulama") { UpdateSection() }
-        Text("YTBS Bot ${BuildConfig.VERSION_NAME}", style = LgType.numSm, color = c.inkFaint, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = Lg.space5))
     }
 }
 

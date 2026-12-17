@@ -24,6 +24,10 @@ object Entry {
     val log = mutableStateListOf<LogLine>()
     var busy by mutableStateOf(false); private set
 
+    /** Son girişin özeti (ana ekrandaki "Son giriş" satırı). */
+    data class Last(val slot: String, val r: Reading, val result: Result)
+    var last by mutableStateOf<Last?>(null); private set
+
     private const val TRIES = 3
     private val hm = DateTimeFormatter.ofPattern("HH:mm:ss")
 
@@ -35,7 +39,7 @@ object Entry {
     suspend fun run(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime = LocalDateTime.now()): Result {
         if (busy) return Result.Failed("Önceki giriş sürüyor")
         busy = true
-        try { return doRun(r, kademe, yag, test, now) } finally { busy = false }
+        try { return doRun(r, kademe, yag, test, now).also { last = Last(Values.slot(now), r, it) } } finally { busy = false }
     }
 
     private suspend fun doRun(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime): Result {

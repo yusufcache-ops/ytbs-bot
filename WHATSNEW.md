@@ -1,1 +1,1 @@
-- İlk sürüm: YTBS sayfası uygulama içinde, elle değer girişi ve test modu
+- Yeni tasarım: test şeridi, başlık, daraltılabilir panel, Günlük ekranı ve yeni ikon

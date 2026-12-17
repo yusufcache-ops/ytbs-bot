@@ -7,23 +7,20 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import com.lexi.ytbsbot.ui.AppTheme
 import com.lexi.ytbsbot.ui.Backdrop
-import com.lexi.ytbsbot.ui.NavBar
+import com.lexi.ytbsbot.ui.LogScreen
 import com.lexi.ytbsbot.ui.SettingsScreen
 import com.lexi.ytbsbot.ui.BotScreen
 import com.lexi.ytbsbot.ui.UpdatePrompt
 import com.lexi.ytbsbot.ui.softSwap
 import com.lexi.ytbsbot.update.Updater
 
-/** Tek ekran, iki sekme: Bot ve Ayarlar. */
+/** Ana ekran; Ayarlar ve Günlük başlıktaki butonlarla açılır. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT), SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
@@ -31,13 +28,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppTheme {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
-                // Geri: Ayarlar'dan Stüdyo'ya döner; Stüdyo'daysa uygulamadan çıkar
+                // Geri: Ayarlar / Günlük'ten ana ekrana döner
                 BackHandler(enabled = tab != 0) { tab = 0 }
                 Backdrop {
-                    AnimatedContent(tab, transitionSpec = { softSwap() }, label = "sekme") { t ->
-                        if (t == 0) BotScreen() else SettingsScreen()
+                    AnimatedContent(tab, transitionSpec = { softSwap() }, label = "ekran") { t ->
+                        when (t) {
+                            1 -> SettingsScreen { tab = 0 }
+                            2 -> LogScreen { tab = 0 }
+                            else -> BotScreen(onSettings = { tab = 1 }, onLog = { tab = 2 })
+                        }
                     }
-                    Box(Modifier.align(Alignment.BottomCenter)) { NavBar(tab) { tab = it } }
                     UpdatePrompt()
                 }
             }

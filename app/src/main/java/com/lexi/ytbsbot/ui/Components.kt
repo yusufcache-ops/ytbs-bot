@@ -77,13 +77,13 @@ fun LgButton(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, tween(Lg.durFast, easing = EaseSpring), label = "btn")
-    val shape = RoundedCornerShape(999.dp) // hap
-    val big = kind == BtnKind.PRIMARY || kind == BtnKind.DANGER
+    val shape = RoundedCornerShape(14.dp) // YTBS Bot: yükseklik 44, köşe 14
+    val big = false
 
-    val base = modifier.fillMaxWidth().height(if (big) 56.dp else 48.dp).scale(scale).alpha(if (enabled) 1f else 0.5f)
+    val base = modifier.fillMaxWidth().height(44.dp).scale(scale).alpha(if (enabled) 1f else 0.5f)
     val styled = when (kind) {
         BtnKind.PRIMARY -> base
-            .shadow(12.dp, shape, ambientColor = c.brand.copy(alpha = 0.55f), spotColor = c.brand.copy(alpha = 0.55f))
+            .shadow(8.dp, shape, ambientColor = c.brand.copy(alpha = 0.7f), spotColor = c.brand.copy(alpha = 0.7f))
             .background(c.brandSolid, shape)
         BtnKind.GLASS -> base.glass(c, shape, strong = true) // ikincil buton
         BtnKind.GHOST -> base
