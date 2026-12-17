@@ -1,2 +1,2 @@
-- Kompakt ana sayfa: tek panelde durum, değerler ve bilgi satırı; YTBS sayfasına daha çok yer
-- Ayarlar'da İzinler bölümü: ekran okuma, bildirimler, pil tasarrufu muafiyeti, güncelleme kurma
+- YTBS sayfası kart içinde: panelle aynı kenar boşluğu, yuvarlak köşeler
+- Ayarlar sadeleşti: Alarm sesi ve Ekran açık kalsın, Test modu ile aynı grupta

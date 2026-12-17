@@ -348,14 +348,16 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
         Box(Modifier.fillMaxWidth().height(16.dp).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { open = !open },
             contentAlignment = Alignment.Center) {
             Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xFFB9C1D2)))
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(Color(0xFF0E1A33).copy(alpha = 0.1f)))
         }
 
-        // Canlı YTBS sayfası
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color.White)) {
+        // Canlı YTBS sayfası: panelle aynı kenar boşluğunda, yuvarlak köşeli kart
+        val card = RoundedCornerShape(18.dp)
+        Box(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+            .shadow(10.dp, card, ambientColor = Color(0x2E2F6BF0), spotColor = Color(0x2E2F6BF0)).clip(card).background(Color.White)
+            .border(1.dp, Color(0xFF0E1A33).copy(alpha = 0.08f), card)) {
             androidx.compose.ui.viewinterop.AndroidView(
                 factory = { context -> YtbsPage.view(context).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } },
-                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -529,8 +531,12 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
                 Text("Saat başı satırlarına girilir; gün boyu kullanılır.", style = LgType.bodySm, color = c.inkFaint, modifier = Modifier.padding(bottom = 12.dp))
             }
-            Group("Giriş") {
+            Group("Genel") {
                 ToggleRow("Test modu", s.testMode, desc = "Kutular doldurulur, + basılmaz") { set(s.copy(testMode = it)) }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                ToggleRow("Alarm sesi", s.alarm, desc = "Oturum düşünce ya da bir saat girilemeyince çalar") { set(s.copy(alarm = it)) }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                ToggleRow("Ekran açık kalsın", s.keepScreenOn, desc = "Uygulama açıkken ekran kararmaz") { set(s.copy(keepScreenOn = it)) }
             }
             Group("İzinler") {
                 ToggleRow("Ekran okuma", Capture.active, desc = "RustDesk'teki değerleri okur. Android her açılışta yeniden sorar.") { on ->
@@ -554,11 +560,6 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
                 Text("Kapatmak için Android'in ayar sayfası açılır; izinleri yalnızca Android kaldırabilir.", style = LgType.bodySm, color = c.inkFaint,
                     modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-            }
-            Group("Tablet") {
-                ToggleRow("Ekran açık kalsın", s.keepScreenOn, desc = "Uygulama açıkken ekran kararmaz") { set(s.copy(keepScreenOn = it)) }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                ToggleRow("Alarm sesi", s.alarm, desc = "Oturum düşünce ya da bir saat girilemeyince çalar") { set(s.copy(alarm = it)) }
             }
             Group("Uygulama") {
                 Row(Modifier.padding(vertical = 12.dp)) {
