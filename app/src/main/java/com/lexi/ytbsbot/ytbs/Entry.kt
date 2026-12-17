@@ -1,0 +1,130 @@
+package com.lexi.ytbsbot.ytbs
+
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+/** Günlük ekranda görünen satır. */
+data class LogLine(val time: String, val text: String, val kind: Kind) { enum class Kind { INFO, OK, WARN, ERROR } }
+
+/** Bir girişin sonucu. */
+sealed interface Result {
+    data class Saved(val slot: String) : Result
+    data class Tested(val slot: String) : Result
+    data class Failed(val reason: String) : Result
+    data object LoggedOut : Result
+}
+
+/** YTBS'ye bir dilimlik giriş: PC botundaki ytbs girişinin adımları. */
+object Entry {
+    val log = mutableStateListOf<LogLine>()
+    var busy by mutableStateOf(false); private set
+
+    private const val TRIES = 3
+    private val hm = DateTimeFormatter.ofPattern("HH:mm:ss")
+
+    fun note(text: String, kind: LogLine.Kind = LogLine.Kind.INFO) {
+        log.add(0, LogLine(LocalDateTime.now().format(hm), text, kind))
+        while (log.size > 200) log.removeAt(log.lastIndex)
+    }
+
+    suspend fun run(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime = LocalDateTime.now()): Result {
+        if (busy) return Result.Failed("Önceki giriş sürüyor")
+        busy = true
+        try { return doRun(r, kademe, yag, test, now) } finally { busy = false }
+    }
+
+    private suspend fun doRun(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime): Result {
+        val slot = Values.slot(now)
+        val hourly = now.minute / 15 == 0
+        val boxes = Values.boxes(r, hourly, kademe, yag)
+        note("$slot girişi başlıyor (YG ${r.yg}, OG ${r.og}, MW ${r.mw})${if (test) " · test" else ""}")
+
+        // 1) Giriş satırı var mı? Yoksa sayfayı yükle; yine yoksa oturum düşmüş
+        if (!Page.js("durum()").optBoolean("satir")) {
+            note("Giriş satırı yok, sayfa yeniden yükleniyor…", LogLine.Kind.WARN)
+            if (!Page.reload() && !Page.reload()) {
+                note("YTBS oturumu düşmüş görünüyor. Sayfadan giriş yap.", LogLine.Kind.ERROR)
+                return Result.LoggedOut
+            }
+        }
+        // 2) Seçili dilim eskiyse ya da satır doluysa temiz sayfa
+        var d = Page.js("durum()")
+        val selected = d.optString("secili").takeIf { it.isNotBlank() && it != "null" }
+        if ((selected != null && selected != slot && !test) || d.optBoolean("dolu")) {
+            note("Sayfa eski kalmış (seçili ${selected ?: "?"}), yenileniyor…", LogLine.Kind.WARN)
+            if (!Page.reload()) return Result.Failed("Sayfa yenilenemedi")
+        }
+
+        // 3) Kutuları tek tek yaz ve doğrula
+        var ok = false
+        for (attempt in 1..TRIES) {
+            Page.ajaxIdle()
+            val bad = mutableListOf<Int>()
+            d = Page.js("durum()")
+            val info = d.optJSONArray("kutular")
+            if (info == null || info.length() < 10) { note("Giriş satırı bulunamadı (deneme $attempt)", LogLine.Kind.WARN); delay(2000); continue }
+            for (i in 0 until 10) {
+                val want = boxes[i]
+                if (info.getJSONObject(i).optBoolean("kilitli")) {
+                    if (want.isNotEmpty() && !test) bad += i
+                    continue
+                }
+                if (!writeBox(i, want)) bad += i
+                Page.ajaxIdle(5000)
+                delay(150)
+            }
+            Page.js("birak()")
+            if (bad.isEmpty()) { ok = true; break }
+            note("Doğrulanamayan kutular: $bad (deneme $attempt)", LogLine.Kind.WARN)
+            if (attempt < TRIES) { delay(5000L * attempt); Page.reload() }
+        }
+        if (!ok) { note("Değerler doğrulanamadı, \"+\" düğmesine basılmadı.", LogLine.Kind.ERROR); return Result.Failed("Kutular yazılamadı") }
+
+        // 4) Dilim doğrulama
+        val sel = Page.js("durum()").optString("secili").takeIf { it.isNotBlank() && it != "null" }
+        if (sel == null && !test) { note("Seçili dilim okunamadı, \"+\" düğmesine basılmadı.", LogLine.Kind.ERROR); return Result.Failed("Dilim okunamadı") }
+        if (sel != null && sel != slot) {
+            if (!test) { note("Yanlış dilim! Seçili $sel, beklenen $slot. \"+\" düğmesine basılmadı.", LogLine.Kind.ERROR); return Result.Failed("Yanlış dilim") }
+            note("Seçili $sel, beklenen $slot (testte bilgi).", LogLine.Kind.WARN)
+        }
+        if (test) { note("Test: kutular dolduruldu ve doğrulandı, \"+\" düğmesine basılmadı.", LogLine.Kind.OK); return Result.Tested(slot) }
+
+        // 5) Kaydet, tabloda doğrula, sayfayı yenile
+        val k = Page.js("kaydet()")
+        if (!k.optBoolean("ok")) { note("\"+\" düğmesine basılamadı: ${k.optString("neden")}", LogLine.Kind.ERROR); return Result.Failed("Kaydedilemedi") }
+        Page.ajaxIdle(10_000); delay(3000)
+        var verified: Boolean? = null
+        repeat(5) {
+            val rec = Page.js("kayit('$slot')")
+            if (rec.optBoolean("bulundu")) {
+                val got = rec.getJSONArray("degerler")
+                verified = (0 until 10).all { i -> boxes[i].isBlank() || Values.same(got.optString(i), boxes[i]) }
+                return@repeat
+            }
+            delay(2000)
+        }
+        when (verified) {
+            true -> note("$slot kaydedildi ve tabloda doğrulandı.", LogLine.Kind.OK)
+            false -> note("$slot kaydedildi ama tablodaki değerler farklı görünüyor, kontrol et.", LogLine.Kind.WARN)
+            null -> note("$slot kaydedildi; tabloda satır bulunamadı (kontrol et).", LogLine.Kind.WARN)
+        }
+        Page.reload()
+        return Result.Saved(slot)
+    }
+
+    /** Kutuyu odaklayıp gerçek tuşlarla yazar; olmazsa doğrudan yazar. Geri okuyup doğrular. */
+    private suspend fun writeBox(i: Int, want: String): Boolean {
+        if (Page.js("odakla($i)").optBoolean("ok")) {
+            delay(80); Page.type(want); delay(150)
+            if (Values.same(Page.js("deger($i)").optString("deger"), want)) return true
+        }
+        Page.js("zorlaYaz($i, ${org.json.JSONObject.quote(want)})")
+        delay(150)
+        return Values.same(Page.js("deger($i)").optString("deger"), want)
+    }
+}

@@ -1,0 +1,32 @@
+package com.lexi.ytbsbot.data
+
+import android.content.Context
+
+/** Uygulama ayarları; telefonda saklanır. */
+data class Settings(
+    /** Saatlik satırda girilen trafo kademesi ve yağ sıcaklığı (günde bir kez güncellenir). */
+    val kademe: String = "",
+    val yag: String = "",
+    /** Test modu: kutular doldurulur, "+" düğmesine basılmaz. */
+    val testMode: Boolean = true,
+    /** Ekran açık kalsın (tablet bu iş için ayrılmış). */
+    val keepScreenOn: Boolean = true,
+) {
+    fun save(ctx: Context) {
+        prefs(ctx).edit().putString("kademe", kademe).putString("yag", yag)
+            .putBoolean("test", testMode).putBoolean("ekran", keepScreenOn).apply()
+    }
+
+    companion object {
+        fun load(ctx: Context): Settings {
+            val p = prefs(ctx); val d = Settings()
+            return Settings(
+                kademe = p.getString("kademe", "") ?: "",
+                yag = p.getString("yag", "") ?: "",
+                testMode = p.getBoolean("test", d.testMode),
+                keepScreenOn = p.getBoolean("ekran", d.keepScreenOn),
+            )
+        }
+        private fun prefs(ctx: Context) = ctx.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)
+    }
+}

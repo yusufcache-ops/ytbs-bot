@@ -1,0 +1,1 @@
+- İlk sürüm: YTBS sayfası uygulama içinde, elle değer girişi ve test modu
