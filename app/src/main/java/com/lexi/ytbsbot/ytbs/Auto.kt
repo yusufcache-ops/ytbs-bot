@@ -159,13 +159,22 @@ object Auto {
     /** Saat başı girişinde kademe ve yağ şart (test modu hariç). */
     private fun trafoMissing(s: Settings, slot: LocalDateTime) = slot.minute == 0 && !s.testMode && (s.kademe.isBlank() || s.yag.isBlank())
 
-    /** Ekranı bir kez okur. Dönüş: okuma (yoksa null) ve tutmadıysa sebebi. */
-    private suspend fun readOnce(): Pair<com.lexi.ytbsbot.ocr.Scan?, String?> {
-        if (!Capture.active) return null to "ekran okuma kapalı"
-        val age = Capture.frameAgeMs()
-        if (age > STALE_MS && age != Long.MAX_VALUE)
-            return null to "ekran ${age / 60_000} dakikadır değişmedi (RustDesk donmuş ya da görünmüyor olabilir)"
-        val bmp = Capture.frame() ?: return null to "ekran görüntüsü gelmedi"
+    /**
+     * Değerleri bir kez okur: Ayarlar'daki kaynağa göre laptop programından ya da tabletteki ekrandan.
+     * Dönüş: okuma (yoksa null) ve tutmadıysa sebebi.
+     */
+    suspend fun readOnce(ctx: Context): Pair<com.lexi.ytbsbot.ocr.Scan?, String?> {
+        val s = Settings.load(ctx)
+        val bmp = if (s.laptop) {
+            if (s.laptopHost.isBlank() || s.laptopKey.isBlank()) return null to "laptop adresi ya da anahtarı girilmemiş"
+            com.lexi.ytbsbot.ocr.Laptop.fetch(s.laptopHost, s.laptopKey).getOrElse { return null to (it.message ?: "laptopa ulaşılamadı") }
+        } else {
+            if (!Capture.active) return null to "ekran okuma kapalı"
+            val age = Capture.frameAgeMs()
+            if (age > STALE_MS && age != Long.MAX_VALUE)
+                return null to "ekran ${age / 60_000} dakikadır değişmedi (RustDesk donmuş ya da görünmüyor olabilir)"
+            Capture.frame() ?: return null to "ekran görüntüsü gelmedi"
+        }
         val scan = Reader.read(bmp).also { bmp.recycle() }
         seen(scan)
         return scan to if (scan.complete) null else "okunamadı: ${scan.missing} · ${scan.seen.take(140)}"
@@ -176,7 +185,7 @@ object Auto {
         val name = Values.slot(next)
         var why: String? = null
         for (i in 1..3) { // tek kare yanıltmasın
-            val (scan, w) = readOnce()
+            val (scan, w) = readOnce(ctx)
             why = w ?: scan?.let { Values.check(Reading(it.yg!!, it.og!!, it.mw!!)) }
             if (why == null) break
             delay(2000)
@@ -195,7 +204,7 @@ object Auto {
         val name = Values.slot(slot)
         // Başlat'a tam çeyrekte basıldıysa ekran okuma servisi henüz açılıyor olabilir: kısa süre bekle
         var waited = 0
-        while (!Capture.active && waited < 10) { delay(1000); waited++ }
+        while (!Settings.load(ctx).laptop && !Capture.active && waited < 10) { delay(1000); waited++ }
         // Giriş için de süre kalsın diye gecikme sınırından biraz önce bırak
         val deadline = slot.plusMinutes(LATE_MIN.toLong()).minusSeconds(20)
         var chosen: Reading? = null
@@ -206,7 +215,7 @@ object Auto {
         while (true) {
             tries++
             noTrafo = trafoMissing(Settings.load(ctx), slot)
-            val (scan, w) = readOnce()
+            val (scan, w) = readOnce(ctx)
             if (w != null) why = w
             else if (scan != null) {
                 val r = Reading(scan.yg!!, scan.og!!, scan.mw!!)

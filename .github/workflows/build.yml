@@ -61,6 +61,19 @@ jobs:
           ./gradlew --no-daemon testReleaseUnitTest assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "ytbsbot-${AKIS_BUILD}.apk"
 
+      # Laptop programı (YTBS Ekran): tek dosyalık Windows .exe, sürüme eklenir. Derlenemezse APK yine yayınlanır.
+      - uses: actions/setup-go@v5
+        continue-on-error: true
+        with:
+          go-version: '1.24'
+          cache-dependency-path: laptop/go.sum
+      - name: Laptop programı
+        continue-on-error: true
+        working-directory: laptop
+        run: |
+          go test ./...
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../ytbs-ekran.exe .
+
       - name: Yenilikler (WHATSNEW.md, yoksa son commit mesajı)
         run: |
           if [ -s WHATSNEW.md ]; then cp WHATSNEW.md notes.md; else git log -1 --pretty=%B > notes.md; fi
@@ -71,5 +84,7 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: YTBS Bot 0.1.${{ github.run_number }}
           body_path: notes.md
-          files: ytbsbot-${{ github.run_number }}.apk
+          files: |
+            ytbsbot-${{ github.run_number }}.apk
+            ytbs-ekran.exe
           make_latest: true

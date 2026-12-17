@@ -1,3 +1,3 @@
-- Okuma tutmazsa bot saati hemen atlamaz: 3 dakikaya kadar denemeye devam eder, yarım dakikada düzelmezse alarm verir
-- Ön kontrol: çeyrekten 2 dakika önce ekran okunur; değerler görünmüyorsa saat kaçmadan alarm verir
-- Saat başında kademe ya da yağ boşsa giriş yapılmaz, alarm verir; 3 dakika içinde girilirse bot devam eder
+- Yeni okuma kaynağı: laptop programı. SCADA laptopunda YTBS Ekran programı açıkken bot değerleri aynı Wi-Fi üzerinden doğrudan laptoptan okur; RustDesk ve ekran bölme gerekmez
+- Ayarlar > Okuma kaynağı: RustDesk ekranı ya da Laptop programı seçilir; adres "Bul" ile aranır, "Dene" ile bağlantı sınanır
+- RustDesk ekranından okuma eskisi gibi duruyor

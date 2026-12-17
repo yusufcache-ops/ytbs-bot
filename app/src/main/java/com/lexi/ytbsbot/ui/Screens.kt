@@ -242,29 +242,20 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
         fun askScreen() = askCapture.launch((ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent())
         fun startStop() {
             if (Auto.running) Auto.stop()
-            else if (Capture.active) Auto.start(ctx)
+            else if (s.laptop || Capture.active) Auto.start(ctx) // laptop kaynağında ekran paylaşım izni gerekmez
             else { startAfter = true; askScreen() }
         }
         fun readScreen() {
-            if (!Capture.active) { askScreen(); return }
+            if (!s.laptop && !Capture.active) { askScreen(); return }
             scope.launch {
                 reading = true
                 try {
-                    // İlk kare birkaç saniye gecikebilir: kısa süre bekle
-                    var bmp = Capture.frame()
-                    var w = 0
-                    while (bmp == null && w < 6) { delay(500); w++; bmp = Capture.frame() }
-                    if (bmp == null) {
-                        Entry.note(if (Capture.frameAgeMs() == Long.MAX_VALUE) "Ekrandan hiç görüntü gelmedi. Ekran okumayı kapatıp yeniden aç." else "Ekran görüntüsü alınamadı, Günlük'teki hataya bak.", LogLine.Kind.WARN)
-                        return@launch
-                    }
-                    // Tutmazsa kısa arayla iki kez daha dener (ekran o an yenileniyor olabilir)
-                    val size = "${bmp.width}x${bmp.height}"
-                    var r = Reader.read(bmp).also { bmp.recycle() }
-                    for (i in 1..2) { if (r.complete) break; delay(1500); val b = Capture.frame() ?: break; r = Reader.read(b).also { b.recycle() } }
-                    Auto.seen(r)
-                    if (r.complete) Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}", LogLine.Kind.OK)
-                    else Entry.note("Okunamadı: ${r.missing} · ${r.seen.take(160)} · kare $size", LogLine.Kind.WARN)
+                    // Tutmazsa kısa arayla iki kez daha dener (ilk kare gecikebilir, ekran o an yenileniyor olabilir)
+                    var res = Auto.readOnce(ctx)
+                    for (i in 1..2) { if (res.second == null) break; delay(1500); res = Auto.readOnce(ctx) }
+                    val (r, why) = res
+                    if (why == null && r != null) Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}", LogLine.Kind.OK)
+                    else Entry.note("Okunamadı: $why", LogLine.Kind.WARN)
                 } finally { reading = false }
             }
         }
@@ -317,7 +308,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     ValueField("MW", mw, "7,9", scan != null, scan?.mwC, Modifier.weight(1f)) { mw = it }
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(c.brand.copy(alpha = 0.08f)).clickable(enabled = !reading) { readScreen() },
                         contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.Icon(LgIcons.Scan, if (Capture.active) "Ekrandan oku" else "Ekran okumayı başlat",
+                        androidx.compose.material3.Icon(LgIcons.Scan, if (s.laptop) "Laptoptan oku" else if (Capture.active) "Ekrandan oku" else "Ekran okumayı başlat",
                             tint = c.brandText.copy(alpha = if (reading) 0.4f else 1f), modifier = Modifier.size(22.dp))
                     }
                     val shape = RoundedCornerShape(12.dp)
@@ -347,7 +338,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                             append(" $a")
                         }, style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkMuted, maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    } else Text(if (Capture.active) "Ekran okuma açık" else "Başlat: 15 dakikada bir okur ve girer", style = LgType.bodySm.copy(fontSize = 12.sp),
+                    } else Text(if (s.laptop) "Kaynak: laptop programı" else if (Capture.active) "Ekran okuma açık" else "Başlat: 15 dakikada bir okur ve girer", style = LgType.bodySm.copy(fontSize = 12.sp),
                         color = c.inkFaint, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).clickable { YtbsPage.view(ctx).loadUrl(YtbsPage.HOME) }, contentAlignment = Alignment.Center) {
                         androidx.compose.material3.Icon(LgIcons.Refresh, "YTBS sayfasını yenile", tint = c.inkMuted, modifier = Modifier.size(16.dp))
@@ -580,8 +571,55 @@ fun SettingsScreen(onBack: () -> Unit) {
         }
     }
 
+    val scope = rememberCoroutineScope()
+    var link by remember { mutableStateOf("") }      // bağlantı denemesinin sonucu
+    var linkOk by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+
     SubPage("Ayarlar", onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+            Group("Okuma kaynağı") {
+                Row(Modifier.padding(top = 10.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.glassFillStrong).padding(3.dp)) {
+                    listOf(false to "RustDesk ekranı", true to "Laptop programı").forEach { (v, t) ->
+                        val on = s.laptop == v
+                        Text(t, style = LgType.section, color = if (on) c.ink else c.inkMuted, textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) Color.White else Color.Transparent)
+                                .clickable { set(s.copy(laptop = v)) }.padding(vertical = 8.dp))
+                    }
+                }
+                if (!s.laptop) Text("Tablette RustDesk açık olur; bot ekranı paylaşım izniyle okur.", style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint,
+                    modifier = Modifier.padding(bottom = 10.dp))
+                else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ValueField("Laptop adresi", s.laptopHost, "192.168.1.20", false, null, Modifier.weight(1.6f)) { set(s.copy(laptopHost = it.replace(',', '.'))) }
+                        ValueField("Anahtar", s.laptopKey, "6 hane", false, null, Modifier.weight(1f)) { set(s.copy(laptopKey = it.filter(Char::isDigit))) }
+                    }
+                    Row(Modifier.padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Bul", style = LgType.section, color = c.brandText, modifier = Modifier.alpha(if (busy) 0.5f else 1f).clip(RoundedCornerShape(12.dp))
+                            .background(c.brand.copy(alpha = 0.08f)).clickable(enabled = !busy) {
+                                scope.launch {
+                                    busy = true; link = "Aranıyor…"; linkOk = false
+                                    val found = com.lexi.ytbsbot.ocr.Laptop.find()
+                                    if (found.isEmpty()) link = "Laptop bulunamadı. Program açık mı, aynı Wi-Fi'de mi? Adresi elle de yazabilirsin."
+                                    else { set(s.copy(laptopHost = found[0].host)); link = "Bulundu: ${found[0].name} (${found[0].host}). Şimdi anahtarı gir." }
+                                    busy = false
+                                }
+                            }.padding(horizontal = 14.dp, vertical = 9.dp))
+                        Text("Dene", style = LgType.section, color = c.brandText, modifier = Modifier.alpha(if (busy) 0.5f else 1f).clip(RoundedCornerShape(12.dp))
+                            .background(c.brand.copy(alpha = 0.08f)).clickable(enabled = !busy) {
+                                scope.launch {
+                                    busy = true; link = "Deneniyor…"; linkOk = false
+                                    val r = com.lexi.ytbsbot.ocr.Laptop.check(s.laptopHost, s.laptopKey)
+                                    linkOk = r.isSuccess
+                                    link = r.fold({ "Bağlandı: $it" }, { "Bağlanamadı: ${it.message}" })
+                                    busy = false
+                                }
+                            }.padding(horizontal = 14.dp, vertical = 9.dp))
+                        Text(link.ifEmpty { "Laptopta YTBS Ekran programını aç; adres ve anahtar orada yazar." }, style = LgType.bodySm.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                            color = if (link.isEmpty()) c.inkFaint else if (linkOk) c.successText else c.inkMuted, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
             Group("Trafo · saat başı satırına girilir") {
                 Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ValueField("Kademe", s.kademe, "girilmedi", false, null, Modifier.weight(1f)) { set(s.copy(kademe = it.trim())) }

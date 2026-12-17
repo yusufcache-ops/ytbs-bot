@@ -13,10 +13,15 @@ data class Settings(
     val keepScreenOn: Boolean = true,
     /** Oturum düşünce alarm sesi çalsın. */
     val alarm: Boolean = true,
+    /** Değerler nereden okunur: tabletteki RustDesk ekranından mı, laptoptaki programdan mı. */
+    val laptop: Boolean = false,
+    val laptopHost: String = "",
+    val laptopKey: String = "",
 ) {
     fun save(ctx: Context) {
         prefs(ctx).edit().putString("kademe", kademe).putString("yag", yag)
-            .putBoolean("test", testMode).putBoolean("ekran", keepScreenOn).putBoolean("alarm", alarm).apply()
+            .putBoolean("test", testMode).putBoolean("ekran", keepScreenOn).putBoolean("alarm", alarm)
+            .putBoolean("laptop", laptop).putString("laptopAdres", laptopHost).putString("laptopAnahtar", laptopKey).apply()
     }
 
     companion object {
@@ -28,6 +33,9 @@ data class Settings(
                 testMode = p.getBoolean("test", d.testMode),
                 keepScreenOn = p.getBoolean("ekran", d.keepScreenOn),
                 alarm = p.getBoolean("alarm", d.alarm),
+                laptop = p.getBoolean("laptop", d.laptop),
+                laptopHost = p.getString("laptopAdres", "") ?: "",
+                laptopKey = p.getString("laptopAnahtar", "") ?: "",
             )
         }
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)

@@ -146,4 +146,14 @@ class YtbsBotTest {
         assertNull(R.parse("159,07 kV 11,0 MW 33 kV NİZİP OSB").og)
         assertNull(R.parse("%32 MW").mw)
     }
+
+    @Test fun laptopAdresiVeBulmaYaniti() {
+        val L = com.lexi.ytbsbot.ocr.Laptop
+        assertEquals("http://192.168.1.20:8765", L.base(" 192.168.1.20 "))
+        assertEquals("http://192.168.1.20:9000", L.base("http://192.168.1.20:9000/"))
+        val f = L.parseFound("YTBS-EKRAN 8765 SCADA-LAPTOP", "192.168.1.20")!!
+        assertEquals("192.168.1.20", f.host); assertEquals("SCADA-LAPTOP", f.name)
+        assertEquals("192.168.1.20:9000", L.parseFound("YTBS-EKRAN 9000 X", "192.168.1.20")!!.host)
+        assertNull(L.parseFound("BASKA 8765 X", "192.168.1.20")); assertNull(L.parseFound("YTBS-EKRAN", "1.2.3.4"))
+    }
 }
