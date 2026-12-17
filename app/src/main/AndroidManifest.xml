@@ -3,6 +3,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Bot çalışırken açık duran servis: uygulama arka plandayken Android botu durdurmasın -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Servisin bildirimi (Android 13+ izin ister) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Ayarlar'dan pil tasarrufu muafiyeti istemek için -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Güncellemeyi uygulama içinden kurmak için -->
@@ -26,6 +31,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service android:name=".ytbs.BotService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="15 dakikada bir ölçüm okuyup YTBS sayfasına giren otomasyon" />
+        </service>
 
         <!-- Güncelleme kurulumunun sonucu (onay penceresi, başarı, hata) -->
         <receiver android:name=".update.InstallReceiver" android:exported="false" />

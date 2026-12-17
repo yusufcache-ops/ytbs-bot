@@ -74,6 +74,7 @@ object Auto {
         running = true
         val a = ctx.applicationContext
         app = a
+        BotService.start(a) // arka planda da ayakta kalsın
         job = scope.launch { loop(a) }
     }
 
@@ -81,6 +82,7 @@ object Auto {
         if (!running) return
         running = false
         job?.cancel(); job = null
+        app?.let { BotService.stop(it) }
         warning = ""
         Alarm.stop()
         Entry.note("Bot durduruldu.")

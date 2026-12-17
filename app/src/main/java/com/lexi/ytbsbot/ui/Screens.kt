@@ -1,6 +1,11 @@
 package com.lexi.ytbsbot.ui
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import androidx.compose.runtime.LaunchedEffect
 import com.lexi.ytbsbot.ytbs.Entry
@@ -485,9 +490,10 @@ fun LogScreen(onBack: () -> Unit) {
 }
 
 /** Android izinlerinin o anki durumu. */
-private data class Perms(val battery: Boolean, val install: Boolean) {
+private data class Perms(val notifications: Boolean, val battery: Boolean, val install: Boolean) {
     companion object {
         fun read(ctx: android.content.Context) = Perms(
+            notifications = (ctx.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled(),
             battery = (ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName),
             install = ctx.packageManager.canRequestPackageInstalls(),
         )
@@ -511,6 +517,11 @@ fun SettingsScreen(onBack: () -> Unit) {
         onDispose { owner.lifecycle.removeObserver(o) }
     }
     fun open(i: Intent) { runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { Toast.makeText(ctx, "Ayar sayfası açılamadı", Toast.LENGTH_SHORT).show() } }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        perms = Perms.read(ctx)
+        // Android pencereyi göstermediyse (daha önce reddedilmiş) ayar sayfasını aç
+        if (!ok) open(Intent(SysSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(SysSettings.EXTRA_APP_PACKAGE, ctx.packageName))
+    }
     val general: @Composable (Modifier) -> Unit = { m ->
         Group("Genel", m) {
             SetRow("Alarm sesi", "Oturum düşünce ya da saat girilemeyince", s.alarm, first = true) { set(s.copy(alarm = it)) }
@@ -522,7 +533,12 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
     val permissions: @Composable (Modifier) -> Unit = { m ->
         Group("İzinler", m) {
-            SetRow("Pil tasarrufundan muaf", "Android botu arka planda durdurmasın", perms.battery, first = true) { on ->
+            SetRow("Bildirimler", "Bot çalışırken bildirim gösterir", perms.notifications, first = true) { on ->
+                if (on && Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else open(Intent(SysSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(SysSettings.EXTRA_APP_PACKAGE, ctx.packageName))
+            }
+            SetRow("Pil tasarrufundan muaf", "Android botu arka planda durdurmasın", perms.battery) { on ->
                 if (on) open(Intent(SysSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
                 else open(Intent(SysSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }

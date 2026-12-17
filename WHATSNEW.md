@@ -1,3 +1,3 @@
-- RustDesk ekranından okuma kaldırıldı: değerler yalnızca laptop programından (YTBS Ekran) okunur
-- Ayarlar sadeleşti: kaynak seçimi, "Ekran okuma" ve "Bildirimler" satırları kalktı; "Laptop bağlantısı" bölümü kaldı
-- Uygulama artık ekran paylaşımı ve bildirim izni istemez
+- Bot artık arka planda da çalışır: Başlat'a basınca küçük bir servis açılır, uygulama arka plana alınsa ya da ekran kapansa da Android botu durdurmaz
+- Bot çalışırken "YTBS Bot çalışıyor" bildirimi görünür; dokununca uygulama açılır
+- Ayarlar > İzinler'e "Bildirimler" satırı geri geldi (bildirimin görünmesi için)
