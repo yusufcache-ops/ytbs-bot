@@ -48,8 +48,9 @@ object Laptop {
 
     /** Laptopun o anki ekran görüntüsü. Hata olursa sebebi mesajda. */
     suspend fun fetch(host: String, key: String): Result<Bitmap> = withContext(Dispatchers.IO) {
+        var c: HttpURLConnection? = null
         try {
-            val c = open("${base(host)}/ekran.png?k=${java.net.URLEncoder.encode(key.trim(), "UTF-8")}")
+            c = open("${base(host)}/ekran.png?k=${java.net.URLEncoder.encode(key.trim(), "UTF-8")}")
             when (val code = c.responseCode) {
                 200 -> c.inputStream.use { BitmapFactory.decodeStream(it) }?.let { Result.success(it) }
                     ?: Result.failure(Exception("laptoptan gelen görüntü açılamadı"))
@@ -57,6 +58,7 @@ object Laptop {
                 else -> Result.failure(Exception("laptop programı hata verdi (HTTP $code)"))
             }
         } catch (e: Exception) { Result.failure(Exception(explain(e))) }
+        finally { c?.disconnect() } // bot günde yüzlerce kez okur: bağlantılar açık kalıp birikmesin
     }
 
     /** Bağlantıyı dener: laptopun adı ya da hata. */

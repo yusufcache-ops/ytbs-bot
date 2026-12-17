@@ -1,1 +1,1 @@
-- Test modu: sayfada seçili saat saat başıysa (ör. 01:00) kademe ve yağ da yazılır; Günlük hangi saate göre denediğini söyler
+- Genel kontrol: laptoptan okuma sırasında bağlantı ve bellek temizliği iyileştirildi (uzun süre çalışırken birikme olmasın)

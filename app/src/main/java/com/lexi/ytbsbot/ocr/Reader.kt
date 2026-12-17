@@ -106,7 +106,9 @@ object Reader {
         val crop = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
         crop.setPixels(px, y0 * w + x0, w, 0, 0, cw, ch)
         val k = when { max(cw, ch) * 3 <= 3600 -> 3; max(cw, ch) * 2 <= 4096 -> 2; else -> 1 }
-        return if (k == 1) crop else Bitmap.createScaledBitmap(crop, cw * k, ch * k, true)
+        if (k == 1) return crop
+        // Ara görüntüyü hemen bırak: her okumada onlarca MB birikmesin
+        return Bitmap.createScaledBitmap(crop, cw * k, ch * k, true).also { if (it !== crop) crop.recycle() }
     }
 
     private val client by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
