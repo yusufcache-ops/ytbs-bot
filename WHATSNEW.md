@@ -1,1 +1,1 @@
-- Kutuya dokunduktan sonra iki parmakla yakınlaştırma çalışmıyordu, düzeltildi: kilit yalnızca dokunuş anında kısa süre devrede kalır
+- Kutuya dokununca yakınlaştırmayı engelleyen kilit kaldırıldı (iki parmakla yakınlaştırma eskisi gibi çalışır); bot yazarken klavyenin açılmaması aynen duruyor

@@ -54,8 +54,6 @@ object Page {
             override fun onPageFinished(view: WebView, url: String?) {
                 loading = false
                 CookieManager.getInstance().flush() // oturum çerezi kalıcı olsun
-                // Yardımcıları sayfa açılır açılmaz ekle (elle dokunuşta yakınlaştırma kilidi de bunların içinde)
-                view.evaluateJavascript("(function(){ if(!window.YB){ $helpers } })()", null)
                 if (url?.contains("YTBSAnaSayfa", true) == true) view.postDelayed({ probe(view) }, 8000) // tablo sayfadan sonra gelebilir
             }
         }
