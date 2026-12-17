@@ -1,2 +1,4 @@
-- Günlük ve Ayarlar başlığı sıkışık tasarımda
-- Test modunda ana buton "Dene" yazar; test anahtarı ana sayfada duruyor
+- Ekran görüntüsü bazı cihazlarda hiç alınamıyordu ("henüz gelmedi"): düzeltildi, alınamazsa gerçek hata Günlük'e yazılır
+- Ekrandaki başka yazılar (YTBS tablosundaki "33 kV" başlığı gibi) artık SCADA değeri sanılmaz
+- Oturum kapalıyken kaçan saatler de uyarı kartında listelenir
+- Başlat'a tam çeyrekte basılınca ekran okuma hazır olana kadar beklenir

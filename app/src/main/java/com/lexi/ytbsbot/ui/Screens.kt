@@ -251,8 +251,14 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
             scope.launch {
                 reading = true
                 try {
-                    val bmp = Capture.frame()
-                    if (bmp == null) { Entry.note("Ekran görüntüsü henüz gelmedi, tekrar dene.", LogLine.Kind.WARN); return@launch }
+                    // İlk kare birkaç saniye gecikebilir: kısa süre bekle
+                    var bmp = Capture.frame()
+                    var w = 0
+                    while (bmp == null && w < 6) { delay(500); w++; bmp = Capture.frame() }
+                    if (bmp == null) {
+                        Entry.note(if (Capture.frameAgeMs() == Long.MAX_VALUE) "Ekrandan hiç görüntü gelmedi. Ekran okumayı kapatıp yeniden aç." else "Ekran görüntüsü alınamadı, Günlük'teki hataya bak.", LogLine.Kind.WARN)
+                        return@launch
+                    }
                     // Tutmazsa kısa arayla iki kez daha dener (ekran o an yenileniyor olabilir)
                     val size = "${bmp.width}x${bmp.height}"
                     var r = Reader.read(bmp).also { bmp.recycle() }

@@ -135,4 +135,15 @@ class YtbsBotTest {
         E.clear(); E.attach(dir)
         assertEquals(0, E.log.size)
     }
+
+    @Test fun ekrandakiBaskaYazilarDegerSanilmaz() {
+        val R = com.lexi.ytbsbot.ocr.Reader
+        // Tüm ekran paylaşılınca YTBS tablosunun başlığı ve kendi panelimiz de karede olur
+        val ekran = "159,07 kV\n11,0 MW\n32,17 kV\nYG kV %98 OG kV %32 MW %86\n154 B-1 SAPLAMA NOKTASI TR-A 33 kV NİZİP OSB TR-A"
+        val s = R.parse(ekran)
+        assertEquals("159,07", s.yg); assertEquals("32,17", s.og); assertEquals("11,0", s.mw)
+        // SCADA değeri okunamadıysa başlıktaki "33 kV" onun yerine geçmez
+        assertNull(R.parse("159,07 kV 11,0 MW 33 kV NİZİP OSB").og)
+        assertNull(R.parse("%32 MW").mw)
+    }
 }

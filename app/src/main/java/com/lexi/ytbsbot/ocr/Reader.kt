@@ -29,7 +29,9 @@ data class Word(val text: String, val left: Int, val top: Int, val bottom: Int, 
  */
 object Reader {
     // "159,07 kV", "11,0 MW"; "MVAr" ve "A" eşleşmez. Virgülün ya da k ile V'nin çevresinde boşluk olabilir.
-    private val VALUE = Regex("""(\d{1,3}(?:\s?[.,]\s?\d{1,2})?)\s*(k\s?V|MW)(?![A-Za-z])""", RegexOption.IGNORE_CASE)
+    // Ondalık kısım şart: SCADA değerleri hep ondalıklı. Böylece ekrandaki başka yazılar değer sanılmaz
+    // (YTBS tablosundaki "33 kV NİZİP OSB" başlığı, kendi ekranımızdaki "%97 MW" gibi).
+    private val VALUE = Regex("""(?<![\d.,])(\d{1,3}\s?[.,]\s?\d{1,2})\s*(k\s?V|MW)(?![A-Za-z])""", RegexOption.IGNORE_CASE)
 
     fun parse(text: String): Scan {
         val yg = linkedSetOf<String>(); val og = linkedSetOf<String>(); val mw = linkedSetOf<String>()

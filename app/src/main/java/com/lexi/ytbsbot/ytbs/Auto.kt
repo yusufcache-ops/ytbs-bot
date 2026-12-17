@@ -136,6 +136,9 @@ object Auto {
     /** Bir dilim: oku, doğrula, gir. Giriş yapıldıysa (ya da test edildiyse) okunan değerleri döndürür. */
     private suspend fun runSlot(ctx: Context, slot: LocalDateTime, prev: Reading?): Reading? {
         val name = Values.slot(slot)
+        // Başlat'a tam çeyrekte basıldıysa ekran okuma servisi henüz açılıyor olabilir: kısa süre bekle
+        var waited = 0
+        while (!Capture.active && waited < 10) { delay(1000); waited++ }
         if (!Capture.active) { Entry.note("$name atlandı: ekran okuma kapalı.", LogLine.Kind.ERROR); miss(name, "Ekran okuma kapalı. Elle gir."); return null }
         var chosen: Reading? = null
         var pending: Reading? = null // şüpheli okuma, doğrulama bekliyor
@@ -170,7 +173,8 @@ object Auto {
         val s = Settings.load(ctx)
         return when (val res = Entry.run(r, s.kademe, s.yag, s.testMode, slot)) {
             is Result.Saved, is Result.Tested -> { if (sessionLost) restored(); r }
-            Result.LoggedOut -> { lost(logged = true); null } // Entry günlüğe yazdı
+            // Entry günlüğe yazdı. Saat de kaçtı: giriş yapınca hangi saatin elle girileceği kartta görünsün
+            Result.LoggedOut -> { lost(logged = true); miss(name, "Oturum kapalıydı. Giriş yaptıktan sonra elle gir."); null }
             is Result.Failed -> { miss(name, res.reason); null }
         }
     }

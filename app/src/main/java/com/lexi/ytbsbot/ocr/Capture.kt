@@ -87,6 +87,7 @@ class CaptureService : Service() {
             projection = mp
             Capture.grabber = ::grab
             Capture.active = true
+            note("Ekran okuma açıldı: ${dm.widthPixels}x${dm.heightPixels}")
         } catch (e: Exception) {
             com.lexi.ytbsbot.ytbs.Entry.note("Ekran okuma başlatılamadı: ${e.message}", com.lexi.ytbsbot.ytbs.LogLine.Kind.ERROR)
             stopSelf()
@@ -109,6 +110,8 @@ class CaptureService : Service() {
     private fun resize(w: Int, h: Int) {
         val d = display ?: return
         val old = reader
+        if (old != null && old.width == w && old.height == h) return // boyut aynı: okuyucuyu boşuna yenileme
+        note("Okunan ekranın boyutu değişti: ${w}x$h")
         val r = makeReader(w, h)
         // Önce sanal ekranı yeni yüzeye geçir, sonra eskisini kapat (kapalı yüzeye çizilmesin)
         d.resize(w, h, dpi)
@@ -121,14 +124,29 @@ class CaptureService : Service() {
     /** Son kareyi kopyalar (kare tutulmaya devam eder: ekran değişmedikçe yenisi gelmez). */
     private fun grab(): Bitmap? = synchronized(lock) {
         val img = last ?: return null
-        runCatching {
+        try {
             val p = img.planes[0]
-            val full = Bitmap.createBitmap(p.rowStride / p.pixelStride, img.height, Bitmap.Config.ARGB_8888)
-            p.buffer.rewind()
-            full.copyPixelsFromBuffer(p.buffer)
-            if (full.width == img.width) full else Bitmap.createBitmap(full, 0, 0, img.width, img.height)
-        }.getOrNull()
+            val w = p.rowStride / p.pixelStride // satır dolgusu dahil genişlik
+            val full = Bitmap.createBitmap(w, img.height, Bitmap.Config.ARGB_8888)
+            val buf = p.buffer
+            buf.rewind()
+            val need = p.rowStride * img.height
+            if (buf.remaining() >= need) full.copyPixelsFromBuffer(buf)
+            else {
+                // Bazı cihazlarda son satırın dolgusu arabellekte yoktur; eksik kalan kısmı sıfırla tamamla
+                // (yoksa kopyalama "arabellek yetersiz" hatası verir ve hiç kare alınamaz)
+                val tmp = java.nio.ByteBuffer.allocate(need)
+                tmp.put(buf); tmp.rewind()
+                full.copyPixelsFromBuffer(tmp)
+            }
+            if (w == img.width) full else Bitmap.createBitmap(full, 0, 0, img.width, img.height).also { full.recycle() }
+        } catch (e: Throwable) {
+            val msg = "Kare alınamadı: ${e.javaClass.simpleName}: ${e.message?.take(80)}"
+            if (msg != lastGrabError) { lastGrabError = msg; android.os.Handler(android.os.Looper.getMainLooper()).post { com.lexi.ytbsbot.ytbs.Entry.note(msg, com.lexi.ytbsbot.ytbs.LogLine.Kind.ERROR) } }
+            null
+        }
     }
+    private var lastGrabError = ""
 
     override fun onDestroy() {
         Capture.active = false
@@ -140,6 +158,10 @@ class CaptureService : Service() {
         runCatching { reader?.close() }
         thread.quitSafely()
         super.onDestroy()
+    }
+
+    private fun note(text: String) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post { com.lexi.ytbsbot.ytbs.Entry.note(text) }
     }
 
     private fun notification(): Notification {
