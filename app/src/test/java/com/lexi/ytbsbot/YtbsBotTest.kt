@@ -168,4 +168,10 @@ class YtbsBotTest {
         // Gece yarısından önce sıradaki dilim 24:00 diye yazılır (YTBS'deki gibi)
         assertEquals("Sıradaki giriş " + com.lexi.ytbsbot.ytbs.Values.slot(java.time.LocalDateTime.of(2026, 12, 18, 0, 0)), S.status(null, java.time.LocalDateTime.of(2026, 12, 17, 23, 50)))
     }
+
+    @Test fun saatBasiDilimi() {
+        val V = com.lexi.ytbsbot.ytbs.Values
+        assertTrue(V.hourly("01:00")); assertTrue(V.hourly("24:00"))
+        assertFalse(V.hourly("00:45")); assertFalse(V.hourly("13:15"))
+    }
 }

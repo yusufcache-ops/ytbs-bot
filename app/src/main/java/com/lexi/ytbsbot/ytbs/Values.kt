@@ -41,6 +41,9 @@ object Values {
         return if (t.hour == 0 && m == 0) "24:00" else "%02d:%02d".format(t.hour, m)
     }
 
+    /** Dilim saat başı mı ("01:00", "24:00")? Kademe ve yağ yalnızca bu dilimlerde girilir. */
+    fun hourly(slot: String): Boolean = slot.endsWith(":00")
+
     /** Sayısal eşitlik: site 0 -> 0,00 gibi biçimleyebilir. */
     fun same(a: String, b: String): Boolean {
         if (b.isBlank()) return a.isBlank()

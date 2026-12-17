@@ -99,8 +99,8 @@ object Entry {
         val slot = Values.slot(now)
         val started = android.os.SystemClock.elapsedRealtime()
         fun took() = "${(android.os.SystemClock.elapsedRealtime() - started + 500) / 1000} sn"
-        val hourly = now.minute / 15 == 0
-        val boxes = Values.boxes(r, hourly, kademe, yag)
+        var hourly = now.minute / 15 == 0
+        var boxes = Values.boxes(r, hourly, kademe, yag)
         note("$slot girişi başlıyor (YG ${r.yg}, OG ${r.og}, MW ${r.mw}${if (hourly) ", kademe ${kademe.ifBlank { "boş" }}, yağ ${yag.ifBlank { "boş" }}" else ""})${if (test) " · test" else ""}")
         if (hourly && (kademe.isBlank() || yag.isBlank())) {
             if (!test) {
@@ -131,6 +131,19 @@ object Entry {
         if (!Page.ajaxIdle(4000)) {
             note("Sayfa meşgul (${Page.ajaxState()}), yenileniyor…", LogLine.Kind.WARN)
             if (!Page.reload()) return Result.Failed("Sayfa yenilenemedi")
+        }
+
+        // 2c) Testte "+" basılmadığı için sayfada seçili saat, o anki saatten farklı olabilir (ör. saat 00:51, seçili 01:00).
+        // Kademe ve yağ sayfadaki saate göre denensin: seçili saat saat başıysa yazılır, değilse yazılmaz.
+        if (test) {
+            val sel = Page.js("durum()").optString("secili").takeIf { it.isNotBlank() && it != "null" }
+            if (sel != null && Values.hourly(sel) != hourly) {
+                hourly = Values.hourly(sel)
+                boxes = Values.boxes(r, hourly, kademe, yag)
+                note(if (!hourly) "Test: sayfada seçili saat $sel, saat başı değil; kademe ve yağ yazılmayacak."
+                    else if (kademe.isBlank() || yag.isBlank()) "Test: sayfada seçili saat $sel (saat başı) ama Ayarlar'da kademe ya da yağ boş; bu kutular boş kalacak."
+                    else "Test: sayfada seçili saat $sel (saat başı); kademe $kademe ve yağ $yag da yazılacak.", LogLine.Kind.INFO)
+            }
         }
 
         // 3) Kutuları tek tek yaz ve doğrula

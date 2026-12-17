@@ -1,1 +1,1 @@
-- Kutuya dokununca yakınlaştırmayı engelleyen kilit kaldırıldı (iki parmakla yakınlaştırma eskisi gibi çalışır); bot yazarken klavyenin açılmaması aynen duruyor
+- Test modu: sayfada seçili saat saat başıysa (ör. 01:00) kademe ve yağ da yazılır; Günlük hangi saate göre denediğini söyler
