@@ -25,8 +25,14 @@ import kotlin.math.abs
  */
 object Auto {
     var running by mutableStateOf(false); private set
-    /** Son otomatik okuma (ana ekranda gösterilir). */
-    var lastRead by mutableStateOf<Reading?>(null); private set
+    /** Son ekran okuması ve saati (ana ekrandaki değer kartları); elle okuma da buraya yazar. */
+    var scan by mutableStateOf<com.lexi.ytbsbot.ocr.Scan?>(null); private set
+    var scanAt by mutableStateOf(""); private set
+
+    fun seen(s: com.lexi.ytbsbot.ocr.Scan) {
+        scan = s
+        scanAt = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+    }
     var sessionLost by mutableStateOf(false); private set
     /** Girilemeyen saatler ve son sebep (ana ekrandaki uyarı kartı). Kullanıcı kapatana kadar kalır. */
     var missed by mutableStateOf<List<String>>(emptyList()); private set
@@ -117,6 +123,7 @@ object Auto {
         var why = "ekran görüntüsü gelmedi"
         for (i in 1..READ_TRIES) {
             val scan = Capture.frame()?.let { Reader.read(it) }
+            if (scan != null) seen(scan)
             if (scan != null && scan.complete) {
                 val r = Reading(scan.yg!!, scan.og!!, scan.mw!!)
                 val err = Values.check(r)
@@ -135,7 +142,6 @@ object Auto {
             if (i < READ_TRIES) delay(READ_GAP_MS)
         }
         val r = chosen ?: run { Entry.note("$name atlandı: $why", LogLine.Kind.ERROR); miss(name, "Değerler okunamadı: ${why.take(90)}"); return null }
-        lastRead = r
         Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}")
         val s = Settings.load(ctx)
         return when (val res = Entry.run(r, s.kademe, s.yag, s.testMode, slot)) {

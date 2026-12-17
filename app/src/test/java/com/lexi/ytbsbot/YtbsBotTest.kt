@@ -108,4 +108,10 @@ class YtbsBotTest {
         assertEquals(com.lexi.ytbsbot.ytbs.LogLine.Kind.OK, back.kind); assertEquals("14:00 kaydedildi ve doğrulandı", back.text)
         assertNull(L.decode("bozuk satır")); assertNull(L.decode("17.12\t14:00\tYOK\tx"))
     }
+
+    @Test fun surumSayfasiYonlendirmesindenKod() {
+        assertEquals(12, Updater.codeFromLocation("https://github.com/x/y/releases/tag/build-12"))
+        assertNull(Updater.codeFromLocation("https://github.com/x/y/releases")); assertNull(Updater.codeFromLocation(null))
+        assertEquals("internet bağlantısı yok", Updater.reason(java.net.UnknownHostException("api.github.com")))
+    }
 }

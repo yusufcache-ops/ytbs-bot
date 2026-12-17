@@ -13,13 +13,15 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Ekrandaki yazıdan çıkan değerler; bulunamayan, birden fazla aday çıkan ya da iki okumada farklı çıkan değer null. */
-data class Scan(val yg: String?, val og: String?, val mw: String?, val seen: String) {
+data class Scan(val yg: String?, val og: String?, val mw: String?, val seen: String,
+    /** Tanıyıcının bu değerler için bildirdiği güven, yüzde (bilinmiyorsa null). */
+    val ygC: Int? = null, val ogC: Int? = null, val mwC: Int? = null) {
     val complete get() = yg != null && og != null && mw != null
     val missing get() = listOfNotNull("YG".takeIf { yg == null }, "OG".takeIf { og == null }, "MW".takeIf { mw == null }).joinToString(", ")
 }
 
 /** Tanınan bir sözcük ve ekrandaki yeri. */
-data class Word(val text: String, val left: Int, val top: Int, val bottom: Int)
+data class Word(val text: String, val left: Int, val top: Int, val bottom: Int, val conf: Float? = null)
 
 /**
  * SCADA ekranındaki yazıyı okur ve YG / OG / MW değerlerini birimine ve aralığına göre seçer (konumdan bağımsız).
@@ -66,7 +68,15 @@ object Reader {
             else -> y ?: x
         }
         val yg = pick("YG", a.yg, b.yg); val og = pick("OG", a.og, b.og); val mw = pick("MW", a.mw, b.mw)
-        return Scan(yg, og, mw, (notes + listOf("düz: ${a.seen.ifBlank { "yok" }}", "ayıklanmış: ${b.seen.ifBlank { "yok" }}")).joinToString(" · "))
+        fun low(x: Int?, y: Int?): Int? = if (x != null && y != null) min(x, y) else x ?: y
+        return Scan(yg, og, mw, (notes + listOf("düz: ${a.seen.ifBlank { "yok" }}", "ayıklanmış: ${b.seen.ifBlank { "yok" }}")).joinToString(" · "),
+            yg?.let { low(a.ygC, b.ygC) }, og?.let { low(a.ogC, b.ogC) }, mw?.let { low(a.mwC, b.mwC) })
+    }
+
+    /** Değerin geçtiği sözcüğün güveni (yüzde). Sözcük "159,07" ya da "159,07kV" olabilir. */
+    fun confidence(words: List<Word>, value: String?): Int? {
+        val d = value?.filter { it.isDigit() }?.takeIf { it.isNotEmpty() } ?: return null
+        return words.filter { w -> w.conf != null && w.text.filter { it.isDigit() } == d }.minOfOrNull { it.conf!! }?.let { (it * 100).toInt().coerceIn(0, 100) }
     }
 
     /**
@@ -103,9 +113,10 @@ object Reader {
         client.process(InputImage.fromBitmap(bmp, 0))
             .addOnSuccessListener { t ->
                 val words = t.textBlocks.flatMap { it.lines }.flatMap { it.elements }.mapNotNull { e ->
-                    e.boundingBox?.let { Word(e.text, it.left, it.top, it.bottom) }
+                    e.boundingBox?.let { Word(e.text, it.left, it.top, it.bottom, e.confidence) }
                 }
-                if (c.isActive) c.resume(parse(layout(words)))
+                val s = parse(layout(words))
+                if (c.isActive) c.resume(s.copy(ygC = confidence(words, s.yg), ogC = confidence(words, s.og), mwC = confidence(words, s.mw)))
             }
             .addOnFailureListener { if (c.isActive) c.resume(Scan(null, null, null, "tanıma hatası: ${it.message}")) }
     }

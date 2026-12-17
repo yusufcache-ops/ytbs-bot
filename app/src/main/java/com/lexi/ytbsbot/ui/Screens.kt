@@ -58,6 +58,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
@@ -128,23 +132,76 @@ private fun Progress(label: String, value: Float) {
     }
 }
 
-/** Durum rozeti: hap, renkli nokta. */
+/** Durum rozeti: hap, renkli nokta; çalışırken nokta nabız gibi atar. */
 @Composable
-private fun StatusBadge(test: Boolean, busy: Boolean) {
+private fun StatusBadge(busy: Boolean) {
     val c = Lg.c
-    val (bg, fg, dot, label) = when {
-        busy -> listOf(c.identity.copy(alpha = 0.14f), c.identityText, c.identity, "Giriliyor")
-        Auto.sessionLost -> listOf(c.danger.copy(alpha = 0.12f), c.dangerText, c.danger, "Oturum düştü")
-        Auto.running && test -> listOf(c.warning.copy(alpha = 0.16f), c.warningText, c.warning, "Çalışıyor · test")
-        Auto.running -> listOf(c.identity.copy(alpha = 0.14f), c.identityText, c.identity, "Çalışıyor")
-        test -> listOf(c.warning.copy(alpha = 0.16f), c.warningText, c.warning, "Test modu")
-        else -> listOf(c.success.copy(alpha = 0.14f), c.successText, c.success, "Hazır")
-    }.let { Quad(it[0] as Color, it[1] as Color, it[2] as Color, it[3] as String) }
-    Row(Modifier.height(22.dp).clip(RoundedCornerShape(999.dp)).background(bg).padding(start = 8.dp, end = 9.dp),
+    val q = when {
+        Auto.sessionLost -> Quad(c.danger.copy(alpha = 0.12f), c.dangerText, c.danger, "Oturum düştü")
+        Auto.missed.isNotEmpty() -> Quad(c.danger.copy(alpha = 0.12f), c.dangerText, c.danger, "Hata")
+        busy -> Quad(c.identity.copy(alpha = 0.14f), c.identityText, c.identity, "Giriliyor")
+        Auto.running -> Quad(c.identity.copy(alpha = 0.14f), c.identityText, c.identity, "Çalışıyor")
+        else -> Quad(Color(0xFF5A6785).copy(alpha = 0.12f), c.inkMuted, c.idle, "Duraklatıldı")
+    }
+    val pulse = Auto.running || busy
+    val t = if (pulse) androidx.compose.animation.core.rememberInfiniteTransition(label = "nabız").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(1800, easing = androidx.compose.animation.core.LinearOutSlowInEasing)), label = "nabız").value else 0f
+    Row(Modifier.height(22.dp).clip(RoundedCornerShape(999.dp)).background(q.a).padding(start = 8.dp, end = 9.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Dot(dot, 7)
+        Box(Modifier.size(7.dp).drawBehind {
+            if (pulse) drawCircle(q.c.copy(alpha = 0.55f * (1f - t)), radius = size.minDimension / 2 + 7.dp.toPx() * t)
+            drawCircle(q.c)
+        })
         Spacer(Modifier.width(6.dp))
-        Text(label, style = LgType.caption, color = fg, maxLines = 1)
+        Text(q.d, style = LgType.caption, color = q.b, maxLines = 1)
+    }
+}
+
+/** Başlıktaki Başlat / Durdur butonu. */
+@Composable
+private fun StartStop(running: Boolean, onClick: () -> Unit) {
+    val c = Lg.c
+    val shape = RoundedCornerShape(12.dp)
+    val fg = if (running) c.dangerText else Color.White
+    Row((if (running) Modifier.clip(shape).background(c.danger.copy(alpha = 0.08f)).border(1.dp, c.danger.copy(alpha = 0.18f), shape)
+        else Modifier.shadow(6.dp, shape, ambientColor = c.brand.copy(alpha = 0.7f), spotColor = c.brand.copy(alpha = 0.7f)).clip(shape).background(c.brand))
+        .clickable(onClick = onClick).height(40.dp).padding(start = 12.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(if (running) LgIcons.Stop else LgIcons.Play, null, tint = fg, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(if (running) "Durdur" else "Başlat", style = LgType.section, color = fg, maxLines = 1)
+    }
+}
+
+/** Okunan değer kartı: ad, güven noktası, büyük sayı ve birim. Çalışmıyorken gri nokta ve okuma saati. */
+@Composable
+private fun ValueCard(name: String, value: String?, unit: String, conf: Int?, read: Boolean, wide: Boolean, modifier: Modifier) {
+    val c = Lg.c
+    val live = Auto.running
+    val dot = when {
+        !read -> Color(0xFFA3ABBD)
+        value == null -> c.danger
+        !live -> Color(0xFFA3ABBD)
+        conf == null || conf >= 90 -> c.success
+        conf >= 80 -> c.warning
+        else -> c.danger
+    }
+    val note = when {
+        !read -> ""
+        live && conf != null && value != null -> "%$conf"
+        else -> Auto.scanAt
+    }
+    Column(modifier.glass(c, RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, style = LgType.caption, color = c.inkMuted, modifier = Modifier.weight(1f))
+            Box(Modifier.size(8.dp).drawBehind { drawCircle(dot.copy(alpha = 0.2f), radius = size.minDimension / 2 + 2.dp.toPx()); drawCircle(dot) })
+            if (note.isNotEmpty()) Text(note, style = LgType.numSm.copy(fontSize = 11.sp), color = c.inkFaint, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
+        }
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value ?: "—", style = LgType.numLg.copy(fontSize = if (wide) 24.sp else 20.sp, lineHeight = if (wide) 28.sp else 24.sp, letterSpacing = (-0.03).em),
+                color = if (read && value == null) c.dangerText else if (live || !read) c.ink else c.inkMuted, maxLines = 1, softWrap = false)
+            Spacer(Modifier.width(4.dp))
+            Text(unit, style = LgType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = c.inkFaint, modifier = Modifier.padding(bottom = 2.dp))
+        }
     }
 }
 
@@ -215,26 +272,60 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                 color = c.testStripText, maxLines = 1)
         }
 
-        val slot = Values.slot(java.time.LocalDateTime.now())
+        val slot = Values.slot(now)
+        val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 520 // tablet
+        val passed = (now.minute % 15) * 60 + now.second
+        val left = 900 - passed
+        val nextAt = now.plusSeconds(left.toLong())
+        val next = Values.slot(nextAt)
+        val kalan = "${left / 60}:${"%02d".format(left % 60)}"
+        val scan = Auto.scan
+        val trouble = Auto.sessionLost || Auto.missed.isNotEmpty()
+
+        fun startStop() {
+            if (Auto.running) Auto.stop()
+            else if (Capture.active) Auto.start(ctx)
+            else { startAfter = true; askCapture.launch((ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent()) }
+        }
+        fun readScreen() {
+            if (!Capture.active) { askCapture.launch((ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent()); return }
+            scope.launch {
+                reading = true
+                try {
+                    val bmp = Capture.frame()
+                    if (bmp == null) { Entry.note("Ekran görüntüsü henüz gelmedi, tekrar dene.", LogLine.Kind.WARN); return@launch }
+                    // Tutmazsa kısa arayla iki kez daha dener (ekran o an yenileniyor olabilir)
+                    var r = Reader.read(bmp)
+                    for (i in 1..2) { if (r.complete) break; delay(1500); r = Reader.read(Capture.frame() ?: break) }
+                    Auto.seen(r)
+                    r.yg?.let { yg = it }; r.og?.let { og = it }; r.mw?.let { mw = it }
+                    if (r.complete) Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}", LogLine.Kind.OK)
+                    else Entry.note("Okunamadı: ${r.missing} · ${r.seen.take(160)} · kare ${bmp.width}x${bmp.height}", LogLine.Kind.WARN)
+                } finally { reading = false }
+            }
+        }
+
         if (open) Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Başlık
+            // Başlık: ikon, ad, durum, Günlük, Ayarlar, Başlat / Durdur
             Row(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 8.dp)) {
                 AppTile(36)
-                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("YTBS Bot", style = LgType.heading.copy(fontSize = 16.sp, lineHeight = 20.sp), color = c.ink)
+                    Text("YTBS Bot", style = LgType.heading.copy(fontSize = 16.sp, lineHeight = 20.sp), color = c.ink, maxLines = 1)
                     Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StatusBadge(s.testMode, Entry.busy)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Nizip OSB Mobil TM", style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        StatusBadge(Entry.busy)
+                        if (wide) {
+                            Spacer(Modifier.width(8.dp))
+                            Text("Nizip OSB Mobil TM", style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 IconBtn(LgIcons.ListIcon, "Günlük", onLog)
-                Spacer(Modifier.width(8.dp))
                 IconBtn(LgIcons.Settings, "Ayarlar", onSettings)
+                StartStop(Auto.running) { startStop() }
             }
+
             // Oturum düştü uyarısı
             if (Auto.sessionLost) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFECEE).copy(alpha = 0.92f), Color(0xFFFFF6F7).copy(alpha = 0.86f))))
@@ -276,13 +367,11 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.brand.copy(alpha = 0.08f)).clickable { Auto.dismissMissed() }.padding(horizontal = 14.dp, vertical = 10.dp))
                 }
             }
-            // Sıradaki giriş: geri sayım ve Başlat / Durdur
-            Row(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+
+            // Sıradaki giriş: halka ve geri sayım (uyarı varken yerini uyarı kartı alır)
+            if (!trouble) Row(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                val passed = (now.minute % 15) * 60 + now.second
-                val left = 900 - passed
-                val next = Values.slot(now.plusSeconds(left.toLong()))
-                val ring = if (Auto.running) c.identity else c.idle
+                val ring = if (Auto.running) c.identity else Color(0xFFA3ABBD)
                 Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                         val w = 5.dp.toPx()
@@ -297,45 +386,50 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Sıradaki giriş", style = LgType.caption, color = c.inkFaint)
-                    Text(if (Auto.running) "$next · ${left / 60}:${"%02d".format(left % 60)}" else next,
-                        style = LgType.numLg, color = if (Auto.running) c.identityText else c.ink, maxLines = 1)
-                    val lr = Auto.lastRead
-                    Text(if (lr != null) "Son okuma ${lr.yg} · ${lr.og} · ${lr.mw}" else if (Auto.running) "Çeyrekte ekrandan okuyup girecek" else "Beklemede · Başlat'a basınca çeyrekte bir girer",
+                    Text(androidx.compose.ui.text.buildAnnotatedString {
+                        append(next)
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = c.idle)); append(" · "); pop()
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = if (Auto.running) c.identityText else c.inkFaint))
+                        append(if (Auto.running) "$kalan kaldı" else "beklemede"); pop()
+                    }, style = LgType.numLg.copy(fontSize = if (wide) 26.sp else 22.sp, lineHeight = if (wide) 32.sp else 28.sp, letterSpacing = (-0.02).em),
+                        color = c.ink, maxLines = 1, softWrap = false)
+                    val hour = if (nextAt.minute == 0) nextAt else nextAt.plusHours(1).withMinute(0)
+                    Text(if (Auto.running) "Saat başı ${Values.slot(hour)} · kademe ve yağ da girilecek" else "Başlat ile sıradaki dilimden devam eder",
                         style = LgType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = c.inkFaint, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
-                Spacer(Modifier.width(10.dp))
-                if (Auto.running) Text("Durdur", style = LgType.section, color = c.dangerText,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.08f))
-                        .border(1.dp, c.danger.copy(alpha = 0.18f), RoundedCornerShape(12.dp)).clickable { Auto.stop() }.padding(horizontal = 14.dp, vertical = 10.dp))
-                else Text("Başlat", style = LgType.section, color = Color.White,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.brand).clickable {
-                        if (Capture.active) Auto.start(ctx)
-                        else { startAfter = true; askCapture.launch((ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent()) }
-                    }.padding(horizontal = 16.dp, vertical = 10.dp))
             }
+
+            // Okunan değerler ve okuma güveni
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ValueCard("YG", scan?.yg, "kV", scan?.ygC, scan != null, wide, Modifier.weight(1f))
+                ValueCard("OG", scan?.og, "kV", scan?.ogC, scan != null, wide, Modifier.weight(1f))
+                ValueCard("MW", scan?.mw, "MW", scan?.mwC, scan != null, wide, Modifier.weight(1f))
+            }
+
             // Son giriş
             val last = Entry.last
-            if (last != null) Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                val ok = last.result is com.lexi.ytbsbot.ytbs.Result.Saved || last.result is com.lexi.ytbsbot.ytbs.Result.Tested
-                val col = if (ok) c.success else c.danger
-                Box(Modifier.size(22.dp).clip(RoundedCornerShape(999.dp)).background(col.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Icon(if (ok) LgIcons.Check else LgIcons.Alert, null, tint = col, modifier = Modifier.size(14.dp))
+            if (last != null) Row(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val (a, b, col) = when (val r = last.result) {
+                    is com.lexi.ytbsbot.ytbs.Result.Saved -> Triple("kaydedildi", "tabloda doğrulandı", c.success)
+                    is com.lexi.ytbsbot.ytbs.Result.Tested -> Triple("dolduruldu", "+ basılmadı (test)", c.warning)
+                    is com.lexi.ytbsbot.ytbs.Result.Failed -> Triple("yapılamadı", r.reason, c.danger)
+                    com.lexi.ytbsbot.ytbs.Result.LoggedOut -> Triple("yapılamadı", "oturum kapalı", c.danger)
                 }
-                Spacer(Modifier.width(8.dp))
-                val b = when (val r = last.result) {
-                    is com.lexi.ytbsbot.ytbs.Result.Saved -> "kaydedildi"
-                    is com.lexi.ytbsbot.ytbs.Result.Tested -> "test edildi"
-                    is com.lexi.ytbsbot.ytbs.Result.Failed -> r.reason
-                    com.lexi.ytbsbot.ytbs.Result.LoggedOut -> "oturum kapalı"
+                val text = when (col) { c.success -> c.successText; c.warning -> c.warningText; else -> c.dangerText }
+                Box(Modifier.size(22.dp).clip(RoundedCornerShape(999.dp)).background(col.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(if (col == c.success) LgIcons.Check else LgIcons.Alert, null, tint = text, modifier = Modifier.size(14.dp))
                 }
-                Text("Son giriş ", style = LgType.bodySm, color = c.inkFaint)
-                Text(last.slot, style = LgType.version.copy(fontSize = 13.sp), color = c.ink)
-                Text(" ${last.r.yg} · ${last.r.og} · ${last.r.mw}", style = LgType.bodySm, color = c.ink, maxLines = 1)
-                Text(" · $b", style = LgType.bodySm, color = if (ok) c.successText else c.dangerText, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Spacer(Modifier.width(10.dp))
+                Text(androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = c.inkFaint)); append("Son giriş "); pop()
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = JetBrainsMono)); append(last.slot); pop()
+                    append(" $a")
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = text)); append(" · $b"); pop()
+                }, style = LgType.bodySm, color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            // Elle giriş ve test modu
+
+            // Elle giriş, ekrandan okuma ve test modu
             Column(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Num("YG kV", yg, "161,28", Modifier.weight(1f)) { yg = it }
@@ -344,25 +438,12 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     LgButton(if (Entry.busy) "Giriliyor…" else if (s.testMode) "Test et $slot" else "Şimdi gir $slot",
                         { enter() }, Modifier.weight(1.4f), kind = BtnKind.PRIMARY, enabled = !Entry.busy)
                 }
-                // Ekrandan okuma: RustDesk'teki değerleri kutulara getirir (giriş yapmaz)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LgButton(if (!Capture.active) "Ekran okumayı başlat" else if (reading) "Okunuyor…" else "Ekrandan oku", {
-                        if (!Capture.active) askCapture.launch((ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent())
-                        else scope.launch {
-                            reading = true
-                            try {
-                                val bmp = Capture.frame()
-                                if (bmp == null) { Entry.note("Ekran görüntüsü henüz gelmedi, tekrar dene.", LogLine.Kind.WARN); return@launch }
-                                // Tutmazsa kısa arayla iki kez daha dener (ekran o an yenileniyor olabilir)
-                                var r = Reader.read(bmp)
-                                for (i in 1..2) { if (r.complete) break; delay(1500); r = Reader.read(Capture.frame() ?: break) }
-                                r.yg?.let { yg = it }; r.og?.let { og = it }; r.mw?.let { mw = it }
-                                if (r.complete) Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}", LogLine.Kind.OK)
-                                else Entry.note("Okunamadı: ${r.missing} · ${r.seen.take(160)} · kare ${bmp.width}x${bmp.height}", LogLine.Kind.WARN)
-                            } finally { reading = false }
-                        }
-                    }, Modifier.weight(1f), kind = BtnKind.GLASS, enabled = !reading)
-                    if (Capture.active) LgButton("Durdur", { Capture.stop(ctx) }, Modifier.width(96.dp), kind = BtnKind.GHOST)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (!Capture.active) "Ekran okumayı başlat" else if (reading) "Okunuyor…" else "Ekrandan oku", style = LgType.section, color = c.brandText,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.brand.copy(alpha = 0.08f)).clickable(enabled = !reading) { readScreen() }
+                            .padding(horizontal = 14.dp, vertical = 10.dp))
+                    if (Capture.active && !Auto.running) Text("Okumayı kapat", style = LgType.section, color = c.inkMuted,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { Capture.stop(ctx) }.padding(horizontal = 10.dp, vertical = 10.dp))
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -370,7 +451,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                         Text("Test modu", style = LgType.section, color = c.ink)
                         Text("Açıkken kutular doldurulur, + basılmaz", style = LgType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = c.inkFaint)
                     }
-                    LgToggle(s.testMode) { s = s.copy(testMode = !s.testMode).also { it.save(ctx) } }
+                    LgToggle(s.testMode, onColor = c.warning) { s = s.copy(testMode = !s.testMode).also { it.save(ctx) } }
                 }
             }
         } else Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp).fillMaxWidth().height(52.dp)
@@ -378,12 +459,11 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
             // Daraltılmış panel
             AppTile(30)
             Spacer(Modifier.width(10.dp))
-            StatusBadge(s.testMode, Entry.busy)
+            StatusBadge(Entry.busy)
             Spacer(Modifier.width(10.dp))
-            Text(slot, style = LgType.version, color = c.ink)
-            val l = Entry.last
-            Text(if (l != null) "${l.r.yg} · ${l.r.og} · ${l.r.mw}" else "", style = LgType.numSm, color = c.inkMuted, maxLines = 1,
-                textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+            Text(if (Auto.running) "$next · $kalan" else next, style = LgType.version, color = c.ink, maxLines = 1)
+            Text(if (scan != null) listOf(scan.yg, scan.og, scan.mw).joinToString(" · ") { it ?: "—" } else "", style = LgType.numSm, color = c.inkMuted, maxLines = 1,
+                textAlign = TextAlign.End, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
             IconBtn(LgIcons.ChevronDown, "Paneli genişlet") { open = true }
         }
 
@@ -431,7 +511,7 @@ private fun Num(label: String, value: String, hint: String, modifier: Modifier, 
                 .border(1.dp, Color(0xFF0E1A33).copy(alpha = 0.12f), shape),
             decorationBox = { inner ->
                 Box(Modifier.fillMaxSize().padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text(hint, style = LgType.version.copy(fontSize = 15.sp), color = c.inkFaint.copy(alpha = 0.6f))
+                    if (value.isEmpty()) Text(hint, style = LgType.version.copy(fontSize = 15.sp), color = c.inkFaint.copy(alpha = 0.6f), maxLines = 1, softWrap = false)
                     inner()
                 }
             },
@@ -568,7 +648,7 @@ private fun UpdateSection() {
     val status = when (u) {
         UpdateState.Checking -> "Denetleniyor…"
         UpdateState.UpToDate -> "Güncel sürümü kullanıyorsun"
-        UpdateState.Failed -> "Denetlenemedi, internet bağlantını kontrol et"
+        UpdateState.Failed -> "Denetlenemedi: ${Updater.lastError.ifBlank { "bilinmeyen hata" }}"
         is UpdateState.Available -> "Yeni sürüm hazır: ${u.info.name}"
         is UpdateState.Downloading -> "İndiriliyor · %${u.percent}"
         is UpdateState.Installing -> "Kuruluyor…"

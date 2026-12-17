@@ -1,2 +1,2 @@
-- Bir saat girilemeyince (okuma tutmadı ya da giriş yapılamadı) alarm çalar ve uyarı kartı çıkar
-- Günlük kalıcı: uygulama kapansa da silinmez, Temizle ile silinir
+- Ana sayfa tasarımdaki gibi: Başlat / Durdur başlıkta, geri sayım, YG / OG / MW değer kartları ve okuma güveni
+- Güncelleme denetimi GitHub sınırına takılınca sürüm sayfasından bakar; denetlenemezse gerçek sebebi yazar

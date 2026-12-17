@@ -65,21 +65,62 @@ object Updater {
         if (force) set(UpdateState.Checking)
         Thread {
             try {
-                val c = (URL("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest").openConnection() as HttpURLConnection).apply {
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    connectTimeout = 10_000; readTimeout = 15_000
-                }
-                val info = when (c.responseCode) {
-                    200 -> parseRelease(c.inputStream.bufferedReader().readText(), BuildConfig.VERSION_CODE)
-                    404 -> null // henüz sürüm yok
-                    else -> error("HTTP ${c.responseCode}")
+                // GitHub API saatte 60 istekle sınırlı (aynı ağdaki herkes ortak): takılırsa sürüm sayfasından bak
+                val info = try { viaApi() } catch (e: Exception) {
+                    Log.w(TAG, "API ile denetlenemedi, sürüm sayfası deneniyor", e)
+                    viaReleasePage()
                 }
                 set(if (info != null) UpdateState.Available(info) else UpdateState.UpToDate)
             } catch (e: Exception) {
                 Log.w(TAG, "Güncelleme denetlenemedi", e)
+                lastError = reason(e)
                 set(if (force) UpdateState.Failed else UpdateState.Idle)
             }
         }.start()
+    }
+
+    /** Son denetimin neden başarısız olduğu (Ayarlar'da gösterilir). */
+    @Volatile var lastError = ""; private set
+
+    fun reason(e: Exception): String = when (e) {
+        is java.net.UnknownHostException, is java.net.ConnectException -> "internet bağlantısı yok"
+        is java.net.SocketTimeoutException -> "bağlantı zaman aşımına uğradı"
+        is javax.net.ssl.SSLException -> "güvenli bağlantı kurulamadı"
+        else -> e.message?.take(60) ?: e.javaClass.simpleName
+    }
+
+    private fun viaApi(): UpdateInfo? {
+        val c = (URL("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("Accept", "application/vnd.github+json")
+            connectTimeout = 10_000; readTimeout = 15_000
+        }
+        return when (c.responseCode) {
+            200 -> parseRelease(c.inputStream.bufferedReader().readText(), BuildConfig.VERSION_CODE)
+            404 -> null // henüz sürüm yok
+            else -> error("GitHub yanıtı HTTP ${c.responseCode}")
+        }
+    }
+
+    /** ".../releases/tag/build-12" -> 12 */
+    fun codeFromLocation(location: String?): Int? = location?.substringAfterLast("/tag/build-", "")?.toIntOrNull()
+
+    /** Sürüm sayfasının yönlendirmesinden en yeni sürümü bulur (API sınırı yok); notları depodaki WHATSNEW.md'den alır. */
+    private fun viaReleasePage(): UpdateInfo? {
+        val repo = BuildConfig.UPDATE_REPO
+        val c = (URL("https://github.com/$repo/releases/latest").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false; requestMethod = "HEAD"; connectTimeout = 10_000; readTimeout = 15_000
+        }
+        val status = c.responseCode
+        val code = codeFromLocation(c.getHeaderField("Location")) ?: run {
+            if (status == 404 || status == 200) return null // sürüm yok
+            error("GitHub yanıtı HTTP $status")
+        }
+        if (code <= BuildConfig.VERSION_CODE) return null
+        val notes = runCatching {
+            (URL("https://raw.githubusercontent.com/$repo/build-$code/WHATSNEW.md").openConnection() as HttpURLConnection)
+                .apply { connectTimeout = 8_000; readTimeout = 8_000 }.inputStream.bufferedReader().readText().trim()
+        }.getOrDefault("")
+        return UpdateInfo(code, "0.1.$code", notes, "https://github.com/$repo/releases/download/build-$code/ytbsbot-$code.apk", 0)
     }
 
     /** İndirir ve sistem kurulum penceresini açar. */
