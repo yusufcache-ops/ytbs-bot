@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lexi.ytbsbot.data.Settings
-import com.lexi.ytbsbot.ocr.Capture
 import com.lexi.ytbsbot.ocr.Reader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +19,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 /**
- * Otomatik çalışma (PC botunun ana döngüsü): her çeyrekte ekrandan okur ve YTBS'ye girer,
+ * Otomatik çalışma (PC botunun ana döngüsü): her çeyrekte laptoptan okur ve YTBS'ye girer,
  * aralarda sayfayı yenileyerek oturumu canlı tutar.
  */
 object Auto {
@@ -103,13 +102,12 @@ object Auto {
     }
 
     private const val LATE_MIN = 3            // çeyrekten en çok bu kadar dakika sonra hâlâ girilir
-    private const val STALE_MS = 180_000L      // ekran bu kadar süredir değişmediyse okuma güvenilmez
 
     /** O anın çeyreği (dakika 00, 15, 30, 45). */
     fun quarter(t: LocalDateTime): LocalDateTime = t.truncatedTo(ChronoUnit.MINUTES).withMinute(t.minute / 15 * 15)
 
     private suspend fun loop(ctx: Context) {
-        Entry.note("Bot başlatıldı: her çeyrekte ekrandan okuyup girecek.")
+        Entry.note("Bot başlatıldı: her çeyrekte laptoptan okuyup girecek.")
         // Çeyreğin ortasında başlatıldıysa o çeyreği atla, sıradakini bekle (PC botundaki gibi)
         var done: LocalDateTime? = LocalDateTime.now().let { if (it.minute % 15 == 0) null else quarter(it) }
         var checkedFor: LocalDateTime? = null // ön kontrolü yapılan çeyrek
@@ -160,21 +158,13 @@ object Auto {
     private fun trafoMissing(s: Settings, slot: LocalDateTime) = slot.minute == 0 && !s.testMode && (s.kademe.isBlank() || s.yag.isBlank())
 
     /**
-     * Değerleri bir kez okur: Ayarlar'daki kaynağa göre laptop programından ya da tabletteki ekrandan.
+     * Değerleri bir kez okur: laptoptaki YTBS Ekran programından o anki ekran görüntüsünü alır.
      * Dönüş: okuma (yoksa null) ve tutmadıysa sebebi.
      */
     suspend fun readOnce(ctx: Context): Pair<com.lexi.ytbsbot.ocr.Scan?, String?> {
         val s = Settings.load(ctx)
-        val bmp = if (s.laptop) {
-            if (s.laptopHost.isBlank() || s.laptopKey.isBlank()) return null to "laptop adresi ya da anahtarı girilmemiş"
-            com.lexi.ytbsbot.ocr.Laptop.fetch(s.laptopHost, s.laptopKey).getOrElse { return null to (it.message ?: "laptopa ulaşılamadı") }
-        } else {
-            if (!Capture.active) return null to "ekran okuma kapalı"
-            val age = Capture.frameAgeMs()
-            if (age > STALE_MS && age != Long.MAX_VALUE)
-                return null to "ekran ${age / 60_000} dakikadır değişmedi (RustDesk donmuş ya da görünmüyor olabilir)"
-            Capture.frame() ?: return null to "ekran görüntüsü gelmedi"
-        }
+        if (s.laptopHost.isBlank() || s.laptopKey.isBlank()) return null to "laptop adresi ya da anahtarı girilmemiş (Ayarlar)"
+        val bmp = com.lexi.ytbsbot.ocr.Laptop.fetch(s.laptopHost, s.laptopKey).getOrElse { return null to (it.message ?: "laptopa ulaşılamadı") }
         val scan = Reader.read(bmp).also { bmp.recycle() }
         seen(scan)
         return scan to if (scan.complete) null else "okunamadı: ${scan.missing} · ${scan.seen.take(140)}"
@@ -202,14 +192,11 @@ object Auto {
      */
     private suspend fun runSlot(ctx: Context, slot: LocalDateTime, prev: Reading?): Reading? {
         val name = Values.slot(slot)
-        // Başlat'a tam çeyrekte basıldıysa ekran okuma servisi henüz açılıyor olabilir: kısa süre bekle
-        var waited = 0
-        while (!Settings.load(ctx).laptop && !Capture.active && waited < 10) { delay(1000); waited++ }
         // Giriş için de süre kalsın diye gecikme sınırından biraz önce bırak
         val deadline = slot.plusMinutes(LATE_MIN.toLong()).minusSeconds(20)
         var chosen: Reading? = null
         var pending: Reading? = null // şüpheli okuma, doğrulama bekliyor
-        var why = "ekran görüntüsü gelmedi"
+        var why = "laptoptan görüntü gelmedi"
         var noTrafo = false
         var tries = 0
         while (true) {

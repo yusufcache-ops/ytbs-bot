@@ -1,3 +1,3 @@
-- Yeni okuma kaynağı: laptop programı. SCADA laptopunda YTBS Ekran programı açıkken bot değerleri aynı Wi-Fi üzerinden doğrudan laptoptan okur; RustDesk ve ekran bölme gerekmez
-- Ayarlar > Okuma kaynağı: RustDesk ekranı ya da Laptop programı seçilir; adres "Bul" ile aranır, "Dene" ile bağlantı sınanır
-- RustDesk ekranından okuma eskisi gibi duruyor
+- RustDesk ekranından okuma kaldırıldı: değerler yalnızca laptop programından (YTBS Ekran) okunur
+- Ayarlar sadeleşti: kaynak seçimi, "Ekran okuma" ve "Bildirimler" satırları kalktı; "Laptop bağlantısı" bölümü kaldı
+- Uygulama artık ekran paylaşımı ve bildirim izni istemez

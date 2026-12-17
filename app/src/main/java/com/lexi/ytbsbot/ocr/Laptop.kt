@@ -13,7 +13,7 @@ import java.net.URL
 
 /**
  * SCADA laptopundaki "YTBS Ekran" programına aynı ağdan bağlanır ve ekran görüntüsünü alır.
- * RustDesk ve ekran paylaşımı gerekmez; görüntü sıkıştırılmamış geldiği için okuma daha sağlamdır.
+ * Görüntü sıkıştırılmamış geldiği için okuma sağlamdır; tablette ekran paylaşımı gerekmez.
  */
 object Laptop {
     const val PORT = 8765

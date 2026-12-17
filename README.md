@@ -9,5 +9,5 @@ ytbs.teias.gov.tr'ye 15 dakikada bir ölçüm girişi yapan kişisel Android (ta
 
 ## Yol haritası
 - [x] 1. YTBS sayfası, elle değer girişi, test modu, güncelleme
-- [ ] 2. RustDesk ekranından OCR ile okuma, 15 dk'da bir otomatik giriş, oturum alarmı
+- [x] 2. SCADA laptopundan (laptop/ klasöründeki YTBS Ekran programı, aynı Wi-Fi) OCR ile okuma, 15 dk'da bir otomatik giriş, oturum alarmı
 - [ ] 3. Bara bağlantısı (girişleri yaz, kademe/yağ oku)

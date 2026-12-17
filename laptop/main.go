@@ -195,7 +195,7 @@ func main() {
 	}
 	fmt.Printf("  Anahtar : %s\n", key)
 	fmt.Println()
-	fmt.Println("  YTBS Bot > Ayarlar > Okuma kaynagi > Laptop programi: adresi ve anahtari gir (ya da Bul'a bas).")
+	fmt.Println("  YTBS Bot > Ayarlar > Laptop baglantisi: adresi ve anahtari gir (ya da Bul'a bas).")
 	fmt.Println("  Windows guvenlik duvari sorarsa iki kutuyu da isaretleyip izin ver.")
 	fmt.Println("  Laptop uykuya gecerse ya da ekran kilitlenirse okuma durur.")
 	fmt.Println("  Kapatmak icin bu pencereyi kapat.")
