@@ -30,8 +30,6 @@ object Page {
     const val HOME = "https://ytbs.teias.gov.tr/ytbs/YTBSAnaSayfa.jsf"
 
     private var web: QuietWebView? = null
-    /** Uygulamanın penceresi: bot yazarken bu pencere klavyeyle hiç etkileşmesin diye. */
-    var window: java.lang.ref.WeakReference<android.view.Window>? = null
     private var helpers = ""
     @Volatile var loading = false; private set
 
@@ -148,9 +146,8 @@ object Page {
         val v = web ?: return
         if (v.quiet == on) return
         v.quiet = on
-        // Pencere düzeyinde: Android bu pencere için klavye göstermez (sayfa kutuya odaklanınca bile)
-        val f = android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
-        window?.get()?.let { if (on) it.addFlags(f) else it.clearFlags(f) }
+        // Bitince kutulardaki "klavye açma" işaretini kaldır (yazarken ytbs.js odakla() koyar)
+        if (!on) v.evaluateJavascript("(function(){ if(window.YB && YB.serbest){ YB.serbest(); } })()", null)
         val imm = v.context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
         imm.restartInput(v)
         if (on) imm.hideSoftInputFromWindow(v.windowToken, 0)

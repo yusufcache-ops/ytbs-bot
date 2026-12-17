@@ -49,13 +49,22 @@ window.YB = (function () {
     // Kutuyu odaklar ve içeriğini seçer; ardından uygulama gerçek tuş basışı gönderir
     odakla: function (i) {
       var e = kutular()[i]; if (!e) return JSON.stringify({ ok: false });
+      // Bot yazarken ekran klavyesi açılmasın: tarayıcı inputmode="none" olan kutuda klavye göstermez (tuşlar yine işler)
+      e.setAttribute('inputmode', 'none'); e.setAttribute('data-yb-sessiz', '1');
       e.scrollIntoView({ block: 'center' }); e.focus(); e.select && e.select();
       return JSON.stringify({ ok: document.activeElement === e });
+    },
+    // Giriş bitti: kutular eski haline döner, elle dokununca klavye yine açılır
+    serbest: function () {
+      var k = document.querySelectorAll('input[data-yb-sessiz]');
+      for (var i = 0; i < k.length; i++) { k[i].removeAttribute('inputmode'); k[i].removeAttribute('data-yb-sessiz'); }
+      return '{}';
     },
     deger: function (i) { var e = kutular()[i]; return JSON.stringify({ deger: e ? (e.value || '') : null }); },
     // Yedek yol: tuş basışı işlemezse değeri doğrudan yaz ve olayları tetikle
     zorlaYaz: function (i, v) {
       var e = kutular()[i]; if (!e) return JSON.stringify({ ok: false });
+      e.setAttribute('inputmode', 'none'); e.setAttribute('data-yb-sessiz', '1');
       e.focus(); e.value = v;
       ['input', 'keyup', 'change'].forEach(function (t) { e.dispatchEvent(new Event(t, { bubbles: true })); });
       e.blur();

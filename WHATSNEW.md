@@ -1,1 +1,1 @@
-- Bot değerleri yazarken ekran klavyesi artık açılmaz; YTBS sayfasına elle yazarken klavye normal açılır
+- Bot değerleri yazarken ekran klavyesi açılmasın diye yeni yöntem: kutular yazım sırasında "klavyesiz" işaretlenir; elle yazarken klavye normal açılır
