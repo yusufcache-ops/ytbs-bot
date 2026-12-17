@@ -63,4 +63,15 @@ class YtbsBotTest {
         val e = com.lexi.ytbsbot.ocr.Reader.parse("0,0 MVAr 400,0 kV 197,0 A")
         assertNull(e.yg); assertNull(e.og); assertNull(e.mw)
     }
+
+    @Test fun aniDegisimSupheli() {
+        val R = { yg: String, og: String -> com.lexi.ytbsbot.ytbs.Reading(yg, og, "10,0") }
+        val A = com.lexi.ytbsbot.ytbs.Auto
+        assertFalse(A.suspicious(null, R("159,13", "32,12")))            // ilk okuma
+        assertFalse(A.suspicious(R("159,13", "32,12"), R("160,60", "32,90")))
+        assertTrue(A.suspicious(R("159,13", "32,12"), R("150,13", "32,12"))) // rakam yanlış okunmuş olabilir
+        assertTrue(A.suspicious(R("159,13", "32,12"), R("159,13", "30,90")))
+        assertTrue(A.agrees(R("157,00", "32,10"), R("157,40", "32,30")))
+        assertFalse(A.agrees(R("157,00", "32,10"), R("158,00", "32,10")))
+    }
 }

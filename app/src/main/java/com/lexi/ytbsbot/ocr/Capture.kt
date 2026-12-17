@@ -133,7 +133,7 @@ class CaptureService : Service() {
     private fun notification(): Notification {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Ekran okuma", NotificationManager.IMPORTANCE_LOW))
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_glyph).setContentTitle("YTBS Bot ekranı okuyor")
+        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle("YTBS Bot ekranı okuyor")
             .setContentText("RustDesk'teki değerler okunuyor").setOngoing(true).build()
     }
 

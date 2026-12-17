@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import com.lexi.ytbsbot.ytbs.Entry
+import com.lexi.ytbsbot.ytbs.Auto
 import com.lexi.ytbsbot.ocr.Capture
 import com.lexi.ytbsbot.ocr.Reader
 import com.lexi.ytbsbot.ytbs.LogLine
@@ -132,6 +133,9 @@ private fun StatusBadge(test: Boolean, busy: Boolean) {
     val c = Lg.c
     val (bg, fg, dot, label) = when {
         busy -> listOf(c.identity.copy(alpha = 0.14f), c.identityText, c.identity, "Giriliyor")
+        Auto.sessionLost -> listOf(c.danger.copy(alpha = 0.12f), c.dangerText, c.danger, "Oturum düştü")
+        Auto.running && test -> listOf(c.warning.copy(alpha = 0.16f), c.warningText, c.warning, "Çalışıyor · test")
+        Auto.running -> listOf(c.identity.copy(alpha = 0.14f), c.identityText, c.identity, "Çalışıyor")
         test -> listOf(c.warning.copy(alpha = 0.16f), c.warningText, c.warning, "Test modu")
         else -> listOf(c.success.copy(alpha = 0.14f), c.successText, c.success, "Hazır")
     }.let { Quad(it[0] as Color, it[1] as Color, it[2] as Color, it[3] as String) }
@@ -152,7 +156,7 @@ private fun AppTile(size: Int) {
         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2F6BF0), Color(0xFF12C2D8)))),
         contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.lexi.ytbsbot.R.drawable.ic_glyph), null,
-            Modifier.size((size * 0.6f).dp))
+            Modifier.size((size * 0.72f).dp))
     }
 }
 
@@ -178,11 +182,16 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) { s = Settings.load(ctx) }
     var reading by remember { mutableStateOf(false) }
+    var startAfter by remember { mutableStateOf(false) }
     val askCapture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val data = res.data
-        if (res.resultCode == Activity.RESULT_OK && data != null) Capture.start(ctx, data)
+        if (res.resultCode == Activity.RESULT_OK && data != null) { Capture.start(ctx, data); if (startAfter) Auto.start(ctx) }
         else Entry.note("Ekran okuma izni verilmedi.", LogLine.Kind.WARN)
+        startAfter = false
     }
+    // Geri sayım için saniyede bir yenile
+    var now by remember { mutableStateOf(java.time.LocalDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { now = java.time.LocalDateTime.now(); delay(1000) } }
 
     fun enter() {
         val r = Reading(Values.normalize(yg) ?: "", Values.normalize(og) ?: "", Values.normalize(mw) ?: "")
@@ -224,6 +233,44 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                 IconBtn(LgIcons.ListIcon, "Günlük", onLog)
                 Spacer(Modifier.width(8.dp))
                 IconBtn(LgIcons.Settings, "Ayarlar", onSettings)
+            }
+            // Sıradaki giriş: geri sayım ve Başlat / Durdur
+            Row(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                val passed = (now.minute % 15) * 60 + now.second
+                val left = 900 - passed
+                val next = Values.slot(now.plusSeconds(left.toLong()))
+                val ring = if (Auto.running) c.identity else c.idle
+                Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val w = 5.dp.toPx()
+                        val st = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        val tl = androidx.compose.ui.geometry.Offset(w / 2, w / 2)
+                        val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+                        drawArc(Color(0xFF0E1A33).copy(alpha = 0.08f), 0f, 360f, false, tl, sz, style = st)
+                        if (Auto.running) drawArc(ring, -90f, 360f * passed / 900f, false, tl, sz, style = st)
+                    }
+                    androidx.compose.material3.Icon(LgIcons.Clock, null, tint = ring, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Sıradaki giriş", style = LgType.caption, color = c.inkFaint)
+                    Text(if (Auto.running) "$next · ${left / 60}:${"%02d".format(left % 60)}" else next,
+                        style = LgType.numLg, color = if (Auto.running) c.identityText else c.ink, maxLines = 1)
+                    val lr = Auto.lastRead
+                    Text(if (lr != null) "Son okuma ${lr.yg} · ${lr.og} · ${lr.mw}" else if (Auto.running) "Çeyrekte ekrandan okuyup girecek" else "Beklemede · Başlat'a basınca çeyrekte bir girer",
+                        style = LgType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = c.inkFaint, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(10.dp))
+                if (Auto.running) Text("Durdur", style = LgType.section, color = c.dangerText,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.08f))
+                        .border(1.dp, c.danger.copy(alpha = 0.18f), RoundedCornerShape(12.dp)).clickable { Auto.stop() }.padding(horizontal = 14.dp, vertical = 10.dp))
+                else Text("Başlat", style = LgType.section, color = Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.brand).clickable {
+                        if (Capture.active) Auto.start(ctx)
+                        else { startAfter = true; askCapture.launch((ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent()) }
+                    }.padding(horizontal = 16.dp, vertical = 10.dp))
             }
             // Son giriş
             val last = Entry.last

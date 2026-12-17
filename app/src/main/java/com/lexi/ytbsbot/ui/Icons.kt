@@ -30,6 +30,7 @@ private fun filledIcon(name: String, path: String): ImageVector =
 
 object LgIcons {
     // Bara: tasarımdaki simgeler
+    val Clock = lineIcon("saat", "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z", "M12 8v4l2.5 2")
     val Home = lineIcon("ana", "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z")
     val ListIcon = lineIcon("liste2", "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01")
     val Alert = lineIcon("uyari", "M12 9v4M12 17h.01", "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z")

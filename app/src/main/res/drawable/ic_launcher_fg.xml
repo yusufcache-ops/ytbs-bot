@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- YTBS Bot ikonu: ölçüm kadranı, enerji şimşeği, onay rozeti (Claude Design) -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M38.4,71.6A22,22 0,1 1,69.6 71.6" android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:strokeLineCap="round"/>
-    <path android:pathData="M57,39 L46,57 L55,57 L51,71 L63,52 L54,52 Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-    <path android:pathData="M71,62.5a9.5,9.5 0,1 1,0 19a9.5,9.5 0,1 1,0 -19z" android:fillColor="#FFFFFFFF"/>
-    <path android:pathData="M66.8,72.2l3,3 5.4,-6" android:strokeColor="#FF0E9BC0" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-</vector>

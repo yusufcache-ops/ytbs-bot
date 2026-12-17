@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tek renk temalı ikon (Android 13+) -->
+<!-- Tek renk temalı ikon (Android 13+): kadran, şimşek, onay rozeti (Claude Design) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M38.4,71.6A22,22 0,1 1,69.6 71.6" android:strokeColor="#FF000000" android:strokeWidth="4" android:strokeLineCap="round"/>
-    <path android:pathData="M57,39 L46,57 L55,57 L51,71 L63,52 L54,52 Z" android:strokeColor="#FF000000" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-    <path android:pathData="M71,63a9,9 0,1 1,0 18a9,9 0,1 1,0 -18z" android:strokeColor="#FF000000" android:strokeWidth="3"/>
-    <path android:pathData="M67.4,72.2l2.6,2.6 4.6,-5.2" android:strokeColor="#FF000000" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M54,29a27,27 0,1 1,0 54a27,27 0,1 1,0 -54z" android:strokeColor="#FF000000" android:strokeAlpha="0.35" android:strokeWidth="1.2"/>
+    <path android:pathData="M40.21,69.79 L37.38,72.62 M35.81,66.50 L33.65,67.75 M33.72,61.44 L31.30,62.08 M34.50,56.00 L30.50,56.00 M33.72,50.56 L31.30,49.92 M35.81,45.50 L33.65,44.25 M40.21,42.21 L37.38,39.38 M43.50,37.81 L42.25,35.65 M48.56,35.72 L47.92,33.30 M54.00,36.50 L54.00,32.50 M59.44,35.72 L60.08,33.30 M64.50,37.81 L65.75,35.65 M67.79,42.21 L70.62,39.38 M72.19,45.50 L74.35,44.25 M74.28,50.56 L76.70,49.92 M73.50,56.00 L77.50,56.00 M74.28,61.44 L76.70,62.08 M72.19,66.50 L74.35,67.75 M67.79,69.79 L70.62,72.62" android:strokeColor="#FF000000" android:strokeAlpha="0.6" android:strokeWidth="1.2" android:strokeLineCap="round"/>
+    <path android:pathData="M34.91,75.09A27,27 0,1 1,78.47 44.59" android:strokeColor="#FF000000" android:strokeWidth="3.4" android:strokeLineCap="round"/>
+    <path android:pathData="M58.5,36.5 L43.5,59.5 h9.5 l-4,16.5 l16,-25 h-9.5 z" android:fillColor="#FF000000" android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineJoin="round"/>
+    <path android:pathData="M70.5,62.9a8.6,8.6 0,1 1,0 17.2a8.6,8.6 0,1 1,0 -17.2z" android:strokeColor="#FF000000" android:strokeWidth="2.4"/>
+    <path android:pathData="M67,71.8l2.5,2.5 4.6,-5.2" android:strokeColor="#FF000000" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round"/>
 </vector>

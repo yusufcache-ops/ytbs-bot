@@ -1,1 +1,2 @@
-- Ekrandan okuma: RustDesk'teki YG, OG ve MW değerlerini kutulara getirir (giriş yapmaz)
+- Otomatik çalışma: Başlat'a basınca her çeyrekte ekrandan okuyup girer, aralarda oturumu canlı tutar
+- Yeni uygulama ikonu
