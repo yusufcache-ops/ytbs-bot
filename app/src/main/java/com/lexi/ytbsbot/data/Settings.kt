@@ -11,10 +11,12 @@ data class Settings(
     val testMode: Boolean = true,
     /** Ekran açık kalsın (tablet bu iş için ayrılmış). */
     val keepScreenOn: Boolean = true,
+    /** Oturum düşünce alarm sesi çalsın. */
+    val alarm: Boolean = true,
 ) {
     fun save(ctx: Context) {
         prefs(ctx).edit().putString("kademe", kademe).putString("yag", yag)
-            .putBoolean("test", testMode).putBoolean("ekran", keepScreenOn).apply()
+            .putBoolean("test", testMode).putBoolean("ekran", keepScreenOn).putBoolean("alarm", alarm).apply()
     }
 
     companion object {
@@ -25,6 +27,7 @@ data class Settings(
                 yag = p.getString("yag", "") ?: "",
                 testMode = p.getBoolean("test", d.testMode),
                 keepScreenOn = p.getBoolean("ekran", d.keepScreenOn),
+                alarm = p.getBoolean("alarm", d.alarm),
             )
         }
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)

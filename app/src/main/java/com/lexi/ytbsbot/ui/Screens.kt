@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import com.lexi.ytbsbot.ytbs.Entry
 import com.lexi.ytbsbot.ytbs.Auto
+import com.lexi.ytbsbot.ytbs.Alarm
 import com.lexi.ytbsbot.ocr.Capture
 import com.lexi.ytbsbot.ocr.Reader
 import com.lexi.ytbsbot.ytbs.LogLine
@@ -234,6 +235,27 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 IconBtn(LgIcons.Settings, "Ayarlar", onSettings)
             }
+            // Oturum düştü uyarısı
+            if (Auto.sessionLost) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFECEE).copy(alpha = 0.92f), Color(0xFFFFF6F7).copy(alpha = 0.86f))))
+                .border(1.dp, c.danger.copy(alpha = 0.28f), RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.danger), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(LgIcons.Alert, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("YTBS oturumu düştü.", style = LgType.heading.copy(fontSize = 17.sp, lineHeight = 22.sp), color = Color(0xFF8E1A28))
+                        Text("Aşağıdaki sayfadan giriş yap. Giriş yapınca bot kaldığı yerden devam eder.", style = LgType.body.copy(fontSize = 14.sp), color = Color(0xFF5B2430))
+                    }
+                }
+                if (Alarm.ringing) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Alarmı sustur", style = LgType.section, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.danger).clickable { Alarm.stop() }.padding(horizontal = 16.dp, vertical = 12.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Alarm çalıyor", style = LgType.numSm, color = Color(0xFF8E1A28))
+                }
+            }
             // Sıradaki giriş: geri sayım ve Başlat / Durdur
             Row(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -311,11 +333,12 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                             try {
                                 val bmp = Capture.frame()
                                 if (bmp == null) { Entry.note("Ekran görüntüsü henüz gelmedi, tekrar dene.", LogLine.Kind.WARN); return@launch }
-                                val r = Reader.read(bmp)
+                                // Tutmazsa kısa arayla iki kez daha dener (ekran o an yenileniyor olabilir)
+                                var r = Reader.read(bmp)
+                                for (i in 1..2) { if (r.complete) break; delay(1500); r = Reader.read(Capture.frame() ?: break) }
                                 r.yg?.let { yg = it }; r.og?.let { og = it }; r.mw?.let { mw = it }
                                 if (r.complete) Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}", LogLine.Kind.OK)
-                                else Entry.note("Okunamadı: " + listOfNotNull("YG".takeIf { r.yg == null }, "OG".takeIf { r.og == null }, "MW".takeIf { r.mw == null }).joinToString(", ") +
-                                    " · görülen: ${r.seen.ifBlank { "değer yok" }.take(120)} · kare ${bmp.width}x${bmp.height}", LogLine.Kind.WARN)
+                                else Entry.note("Okunamadı: ${r.missing} · ${r.seen.take(160)} · kare ${bmp.width}x${bmp.height}", LogLine.Kind.WARN)
                             } finally { reading = false }
                         }
                     }, Modifier.weight(1f), kind = BtnKind.GLASS, enabled = !reading)
@@ -501,6 +524,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
             Group("Tablet") {
                 ToggleRow("Ekran açık kalsın", s.keepScreenOn, desc = "Uygulama açıkken ekran kararmaz") { set(s.copy(keepScreenOn = it)) }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                ToggleRow("Oturum düşünce alarm sesi", s.alarm, desc = "Sustur'a basılana ya da giriş yapılana kadar çalar") { set(s.copy(alarm = it)) }
             }
             Group("Uygulama") {
                 Row(Modifier.padding(vertical = 12.dp)) {

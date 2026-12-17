@@ -34,18 +34,22 @@ object Auto {
     private const val KEEP_ALIVE_MS = 240_000L // PC: OTURUM_CANLI_TUT_SN
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Job? = null
+    private var app: Context? = null
+    private const val SESSION_CHECK_MS = 15_000L
 
     fun start(ctx: Context) {
         if (running) return
         running = true
-        val app = ctx.applicationContext
-        job = scope.launch { loop(app) }
+        val a = ctx.applicationContext
+        app = a
+        job = scope.launch { loop(a) }
     }
 
     fun stop() {
         if (!running) return
         running = false
         job?.cancel(); job = null
+        Alarm.stop()
         Entry.note("Bot durduruldu.")
     }
 
@@ -69,6 +73,7 @@ object Auto {
         var done: LocalDateTime? = null
         var prev: Reading? = null
         var alive = SystemClock.elapsedRealtime()
+        var checked = 0L
         while (scope.isActive && running) {
             val now = LocalDateTime.now()
             val slot = now.truncatedTo(ChronoUnit.MINUTES)
@@ -81,6 +86,11 @@ object Auto {
             } else if (now.minute % 15 in 2..12 && SystemClock.elapsedRealtime() - alive >= KEEP_ALIVE_MS && !Entry.busy) {
                 alive = SystemClock.elapsedRealtime()
                 keepAlive()
+            }
+            // Oturum düşmüşken: kullanıcı giriş yaptı mı? (Sayfayı yenilemeden bakar, girişi bozmasın.)
+            if (sessionLost && !Entry.busy && SystemClock.elapsedRealtime() - checked >= SESSION_CHECK_MS) {
+                checked = SystemClock.elapsedRealtime()
+                if (runCatching { Page.js("durum()").optBoolean("satir") }.getOrDefault(false)) restored()
             }
             delay(1000)
         }
@@ -108,8 +118,7 @@ object Auto {
                     else -> { pending = r; why = "ani değişim (YG ${r.yg}, OG ${r.og}), doğrulanıyor" }
                 }
             } else if (scan != null) {
-                why = "okunamadı: " + listOfNotNull("YG".takeIf { scan.yg == null }, "OG".takeIf { scan.og == null }, "MW".takeIf { scan.mw == null }).joinToString(", ") +
-                    " · görülen: ${scan.seen.ifBlank { "değer yok" }.take(80)}"
+                why = "okunamadı: ${scan.missing} · ${scan.seen.take(140)}"
             }
             if (i < READ_TRIES) delay(READ_GAP_MS)
         }
@@ -118,8 +127,8 @@ object Auto {
         Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}")
         val s = Settings.load(ctx)
         return when (val res = Entry.run(r, s.kademe, s.yag, s.testMode, slot)) {
-            is Result.Saved, is Result.Tested -> { sessionLost = false; r }
-            Result.LoggedOut -> { sessionLost = true; null } // Entry günlüğe yazdı
+            is Result.Saved, is Result.Tested -> { if (sessionLost) restored(); r }
+            Result.LoggedOut -> { lost(logged = true); null } // Entry günlüğe yazdı
             is Result.Failed -> null
         }
     }
@@ -127,14 +136,18 @@ object Auto {
     /** Dilimler arasında ana sayfayı yeniler: oturum zaman aşımına düşmesin, düştüyse hemen görülsün. */
     private suspend fun keepAlive() {
         val ok = runCatching { Page.reload() }.getOrNull() ?: return
-        if (ok) {
-            if (sessionLost) Entry.note("Oturum tekrar açık, normal akış sürüyor.", LogLine.Kind.OK)
-            sessionLost = false
-        } else lost()
+        if (ok) { if (sessionLost) restored() } else lost()
     }
 
-    private fun lost() {
-        if (!sessionLost) Entry.note("YTBS oturumu düşmüş görünüyor: aşağıdaki sayfadan giriş yap.", LogLine.Kind.ERROR)
+    private fun lost(logged: Boolean = false) {
+        if (!sessionLost && !logged) Entry.note("YTBS oturumu düşmüş görünüyor: aşağıdaki sayfadan giriş yap.", LogLine.Kind.ERROR)
+        if (!sessionLost) app?.let { if (Settings.load(it).alarm) Alarm.start(it) }
         sessionLost = true
+    }
+
+    private fun restored() {
+        sessionLost = false
+        Alarm.stop()
+        Entry.note("Oturum tekrar açık, normal akış sürüyor.", LogLine.Kind.OK)
     }
 }

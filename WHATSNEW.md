@@ -1,2 +1,2 @@
-- Otomatik çalışma: Başlat'a basınca her çeyrekte ekrandan okuyup girer, aralarda oturumu canlı tutar
-- Yeni uygulama ikonu
+- Ekran okuma iyileştirildi: her kare iki yoldan okunur, küçük rakamlar büyütülür, çelişen okuma alınmaz
+- Oturum düşünce alarm çalar ve uyarı kartı çıkar; giriş yapınca bot kendiliğinden devam eder

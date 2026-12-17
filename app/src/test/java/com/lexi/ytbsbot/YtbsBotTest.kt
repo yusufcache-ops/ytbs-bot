@@ -74,4 +74,29 @@ class YtbsBotTest {
         assertTrue(A.agrees(R("157,00", "32,10"), R("157,40", "32,30")))
         assertFalse(A.agrees(R("157,00", "32,10"), R("158,00", "32,10")))
     }
+
+    @Test fun sutunHalindeTaninanYaziSatiraDizilir() {
+        val W = { t: String, x: Int, y: Int -> com.lexi.ytbsbot.ocr.Word(t, x, y, y + 20) }
+        // Tanıyıcı önce sayıları, sonra birimleri verdi; uzaktaki OG kutusu başka hizada
+        val words = listOf(W("159,07", 60, 680), W("40,7", 80, 712), W("11,0", 80, 740), W("-0,1", 85, 770),
+            W("kV", 125, 682), W("A", 125, 713), W("MW", 122, 741), W("MVAr", 122, 771), W("32,17", 1020, 418), W("kV", 1070, 420))
+        val text = com.lexi.ytbsbot.ocr.Reader.layout(words)
+        assertTrue(text.contains("159,07 kV")); assertTrue(text.contains("11,0 MW"))
+        val s = com.lexi.ytbsbot.ocr.Reader.parse(text)
+        assertEquals("159,07", s.yg); assertEquals("32,17", s.og); assertEquals("11,0", s.mw)
+        // Boşluklu okuma da kabul
+        assertEquals("159,07", com.lexi.ytbsbot.ocr.Reader.parse("159, 07 k V").yg)
+    }
+
+    @Test fun ikiOkumaBirlestirilir() {
+        val S = { yg: String?, og: String?, mw: String? -> com.lexi.ytbsbot.ocr.Scan(yg, og, mw, "") }
+        val R = com.lexi.ytbsbot.ocr.Reader
+        // Biri eksik okudu: diğeri tamamlar
+        assertTrue(R.combine(S("159,07", null, "11,0"), S("159,07", "32,17", "11,0")).complete)
+        // Çelişki: değer alınmaz
+        val c = R.combine(S("158,07", "32,17", "11,0"), S("159,07", "32,17", "11,0"))
+        assertNull(c.yg); assertEquals("32,17", c.og); assertTrue(c.seen.contains("çelişkili"))
+        // Ayıklanmış görüntü yoksa düz okuma geçerli
+        assertEquals("159,07", R.combine(S("159,07", "32,17", "11,0"), null).yg)
+    }
 }
