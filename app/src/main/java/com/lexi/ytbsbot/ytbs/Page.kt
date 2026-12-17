@@ -30,6 +30,9 @@ object Page {
         w.settings.useWideViewPort = true
         w.settings.builtInZoomControls = true
         w.settings.displayZoomControls = false
+        // Masaüstü Chrome gibi tanıt: PC'de çalışan sayfa düzeni gelsin (tarayıcıdaki "Masaüstü sitesi")
+        val chrome = Regex("Chrome/[\\d.]+").find(w.settings.userAgentString)?.value ?: "Chrome/131.0.0.0"
+        w.settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) $chrome Safari/537.36"
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
         w.webViewClient = object : WebViewClient() {
@@ -37,10 +40,35 @@ object Page {
             override fun onPageFinished(view: WebView, url: String?) {
                 loading = false
                 CookieManager.getInstance().flush() // oturum çerezi kalıcı olsun
+                if (url?.contains("YTBSAnaSayfa", true) == true) view.postDelayed({ probe(view) }, 3000)
+            }
+        }
+        // Sayfanın kendi JS hataları Günlük'e düşsün (boş sayfa teşhisi)
+        w.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                    val t = "Sayfa hatası: ${m.message().take(140)} (${m.sourceId().substringAfterLast('/').take(30)}:${m.lineNumber()})"
+                    if (t != lastError) { lastError = t; Entry.note(t, LogLine.Kind.WARN) }
+                }
+                return true
             }
         }
         w.loadUrl(HOME)
         web = w
+    }
+
+    private var lastError = ""
+
+    /** Ana sayfa açıldı ama giriş satırı yoksa sayfanın durumunu Günlük'e yazar. */
+    private fun probe(v: WebView) {
+        val code = "(function(){var q=function(s){return document.querySelectorAll(s).length};var r=false,t=document.querySelectorAll('tr');" +
+            "for(var i=0;i<t.length;i++){if(!t[i].querySelector('tr')&&t[i].querySelectorAll('input[type=text]').length>=10){r=true;break}}" +
+            "return JSON.stringify({r:r,w:window.innerWidth,k:q('input[type=text]'),s:q('tr'),f:q('iframe,frame,object,embed'),m:(document.body?document.body.innerText.length:0),u:location.pathname})})()"
+        v.evaluateJavascript(code) { raw ->
+            val o = runCatching { JSONObject(org.json.JSONTokener(raw).nextValue() as String) }.getOrNull() ?: return@evaluateJavascript
+            if (!o.optBoolean("r") && o.optString("u").contains("YTBSAnaSayfa", true))
+                Entry.note("Giriş satırı yok · genişlik ${o.optInt("w")}, kutu ${o.optInt("k")}, satır ${o.optInt("s")}, çerçeve ${o.optInt("f")}, metin ${o.optInt("m")}", LogLine.Kind.WARN)
+        }
     }
 
     private fun w(): WebView = web ?: error("YTBS sayfası açık değil")

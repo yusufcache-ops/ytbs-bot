@@ -1,1 +1,1 @@
-- Yeni tasarım: test şeridi, başlık, daraltılabilir panel, Günlük ekranı ve yeni ikon
+- YTBS sayfası masaüstü Chrome gibi açılır (değerler sayfası boş geliyordu); sayfa hataları Günlük'e yazılır
