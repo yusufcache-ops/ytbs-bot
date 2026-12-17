@@ -95,15 +95,24 @@ object Page {
 
     /** Ana sayfayı yeniden yükler (F5 değil: kayıt sonrası sayfa POST sonucudur). */
     suspend fun reload(timeoutMs: Long = 20_000): Boolean {
+        // Eski sayfayı işaretle: yeni sayfa gelene kadar "giriş satırı var" sanılmasın (ağ yavaşken eski sayfa bir süre durur)
+        runCatching { eval("window.YB_ESKI=1") }
+        loading = true
         w().loadUrl(HOME)
         delay(300)
         val end = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < end) {
-            if (!loading && js("durum()").optBoolean("satir")) return true
+            if (!loading) { val d = js("durum()"); if (!d.optBoolean("eski") && d.optBoolean("satir")) return true }
             delay(300)
         }
         return false
     }
+
+    /** Sayfa hiç yüklenemedi mi (internet yok, sunucuya ulaşılamadı)? */
+    suspend fun loadFailed(): Boolean = js("durum()").optString("url").let { it.isBlank() || it.startsWith("chrome-error") || it.startsWith("about:") }
+
+    /** Şu an ana sayfada mıyız? Oturum düşünce site giriş sayfasına yönlendirir (PC botundaki ölçüt). */
+    suspend fun atHome(): Boolean = js("durum()").optString("url").substringBefore('?').substringBefore(';').endsWith("/ytbs/YTBSAnaSayfa.jsf", ignoreCase = true)
 
     /** Bekleyen ajax istekleri bitene kadar bekler. */
     suspend fun ajaxIdle(timeoutMs: Long = 8000): Boolean {

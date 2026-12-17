@@ -50,10 +50,13 @@ object Entry {
     private var file: java.io.File? = null
 
     /** Günlüğü dosyadan yükler; bundan sonra her satır dosyaya da yazılır (uygulama kapansa da kalır). */
-    fun init(ctx: android.content.Context) {
-        if (file != null) return
-        val f = java.io.File(ctx.filesDir, "gunluk.tsv")
+    fun init(ctx: android.content.Context) { if (file == null) attach(ctx.filesDir) }
+
+    /** Günlük dosyasını bu klasöre bağlar ve içindekileri yükler. */
+    internal fun attach(dir: java.io.File) {
+        val f = java.io.File(dir, "gunluk.tsv")
         file = f
+        log.clear()
         runCatching {
             if (!f.exists()) return@runCatching
             val all = f.readLines()
@@ -82,7 +85,13 @@ object Entry {
     suspend fun run(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime = LocalDateTime.now()): Result {
         if (busy) return Result.Failed("Önceki giriş sürüyor")
         busy = true
-        try { return doRun(r, kademe, yag, test, now).also { last = Last(Values.slot(now), r, it) } } finally { busy = false }
+        try {
+            val res = try { doRun(r, kademe, yag, test, now) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { note("Beklenmeyen hata: ${e.message ?: e.javaClass.simpleName}", LogLine.Kind.ERROR); Result.Failed("Beklenmeyen hata, Günlük'e bak.") }
+            last = Last(Values.slot(now), r, res)
+            return res
+        } finally { busy = false }
     }
 
     private suspend fun doRun(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime): Result {
@@ -145,23 +154,26 @@ object Entry {
         val k = Page.js("kaydet()")
         if (!k.optBoolean("ok")) { note("\"+\" düğmesine basılamadı: ${k.optString("neden")}", LogLine.Kind.ERROR); return Result.Failed("Kaydedilemedi") }
         Page.ajaxIdle(10_000); delay(3000)
-        var verified: Boolean? = null
-        repeat(5) {
-            val rec = Page.js("kayit('$slot')")
-            if (rec.optBoolean("bulundu")) {
-                val got = rec.getJSONArray("degerler")
-                verified = (0 until 10).all { i -> boxes[i].isBlank() || Values.same(got.optString(i), boxes[i]) }
-                return@repeat
-            }
-            delay(2000)
-        }
-        when (verified) {
-            true -> note("$slot kaydedildi ve tabloda doğrulandı.", LogLine.Kind.OK)
-            false -> note("$slot kaydedildi ama tablodaki değerler farklı görünüyor, kontrol et.", LogLine.Kind.WARN)
-            null -> note("$slot kaydedildi; tabloda satır bulunamadı (kontrol et).", LogLine.Kind.WARN)
-        }
+        // Önce o anki tabloda ara; yoksa sayfayı yenileyip bir kez daha bak (PC botundaki gibi)
+        var verified = verify(slot, boxes, tries = 5)
         Page.reload()
-        return Result.Saved(slot)
+        if (verified == null) verified = verify(slot, boxes, tries = 3)
+        return when (verified) {
+            true -> { note("$slot kaydedildi ve tabloda doğrulandı.", LogLine.Kind.OK); Result.Saved(slot) }
+            false -> { note("$slot satırı sitede FARKLI değerlerle kayıtlı! Elle kontrol et.", LogLine.Kind.ERROR); Result.Failed("Satır sitede farklı değerlerle kayıtlı, kontrol et.") }
+            null -> { note("$slot satırı kayıt sonrası tabloda bulunamadı. Elle kontrol et.", LogLine.Kind.ERROR); Result.Failed("Kayıt tabloda doğrulanamadı, kontrol et.") }
+        }
+    }
+
+    /** Tabloda dilimin satırını bulup değerleri karşılaştırır: true uyumlu, false farklı, null satır yok. */
+    private suspend fun verify(slot: String, boxes: List<String>, tries: Int): Boolean? {
+        repeat(tries) { n ->
+            val rec = Page.js("kayit('$slot')")
+            val got = rec.optJSONArray("degerler")
+            if (rec.optBoolean("bulundu") && got != null) return (0 until 10).all { i -> boxes[i].isBlank() || Values.same(got.optString(i), boxes[i]) }
+            if (n < tries - 1) delay(2000)
+        }
+        return null
     }
 
     /** Kutuyu odaklayıp gerçek tuşlarla yazar; olmazsa doğrudan yazar. Geri okuyup doğrular. */

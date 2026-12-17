@@ -114,4 +114,25 @@ class YtbsBotTest {
         assertNull(Updater.codeFromLocation("https://github.com/x/y/releases")); assertNull(Updater.codeFromLocation(null))
         assertEquals("internet bağlantısı yok", Updater.reason(java.net.UnknownHostException("api.github.com")))
     }
+
+    @Test fun ceyrekHesabi() {
+        val A = com.lexi.ytbsbot.ytbs.Auto
+        val t = java.time.LocalDateTime.of(2026, 12, 17, 18, 44, 59)
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 17, 18, 30), A.quarter(t))
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 18, 0, 0), A.quarter(java.time.LocalDateTime.of(2026, 12, 18, 0, 2, 10)))
+    }
+
+    @Test fun gunlukUygulamaKapaninAcilincaKalir() {
+        val E = com.lexi.ytbsbot.ytbs.Entry
+        val dir = java.nio.file.Files.createTempDirectory("gunluk").toFile()
+        E.attach(dir)
+        E.note("18:30 kaydedildi ve tabloda doğrulandı.", com.lexi.ytbsbot.ytbs.LogLine.Kind.OK)
+        E.note("18:45 atlandı: okunamadı", com.lexi.ytbsbot.ytbs.LogLine.Kind.ERROR)
+        E.attach(dir) // uygulama yeniden açıldı
+        assertEquals(2, E.log.size)
+        assertEquals("18:45 atlandı: okunamadı", E.log[0].text) // en yeni üstte
+        assertEquals(com.lexi.ytbsbot.ytbs.LogLine.Kind.OK, E.log[1].kind)
+        E.clear(); E.attach(dir)
+        assertEquals(0, E.log.size)
+    }
 }

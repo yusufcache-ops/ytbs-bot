@@ -86,24 +86,43 @@ object Auto {
         return abs(x - y) > tol + 1e-9
     }
 
+    private const val LATE_MIN = 3            // çeyrekten en çok bu kadar dakika sonra hâlâ girilir
+    private const val STALE_MS = 180_000L      // ekran bu kadar süredir değişmediyse okuma güvenilmez
+
+    /** O anın çeyreği (dakika 00, 15, 30, 45). */
+    fun quarter(t: LocalDateTime): LocalDateTime = t.truncatedTo(ChronoUnit.MINUTES).withMinute(t.minute / 15 * 15)
+
     private suspend fun loop(ctx: Context) {
         Entry.note("Bot başlatıldı: her çeyrekte ekrandan okuyup girecek.")
-        var done: LocalDateTime? = null
+        // Çeyreğin ortasında başlatıldıysa o çeyreği atla, sıradakini bekle (PC botundaki gibi)
+        var done: LocalDateTime? = LocalDateTime.now().let { if (it.minute % 15 == 0) null else quarter(it) }
         var prev: Reading? = null
         var alive = SystemClock.elapsedRealtime()
         var checked = 0L
         while (scope.isActive && running) {
             val now = LocalDateTime.now()
-            val slot = now.truncatedTo(ChronoUnit.MINUTES)
-            if (now.minute % 15 == 0 && slot != done) {
-                done = slot
-                runCatching { runSlot(ctx, slot, prev) }
-                    .onSuccess { if (it != null) prev = it }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Entry.note("Beklenmeyen hata: ${it.message}", LogLine.Kind.ERROR) }
+            val q = quarter(now)
+            val late = now.minute % 15
+            if (q != done) {
+                done = q
+                val name = Values.slot(q)
+                if (late > LATE_MIN) {
+                    // Döngü çeyreği kaçırdı (cihaz uyudu ya da uygulama durduruldu): sessizce geçme
+                    Entry.note("$name atlandı: bot zamanında çalışamadı ($late dk gecikme).", LogLine.Kind.ERROR)
+                    miss(name, "Bot zamanında çalışamadı, önceki saatleri de kontrol et. Elle gir.")
+                } else {
+                    if (late > 0) Entry.note("$name girişi $late dk gecikmeyle başlıyor.", LogLine.Kind.WARN)
+                    try { runSlot(ctx, q, prev)?.let { prev = it } }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) {
+                        Entry.note("$name atlandı: beklenmeyen hata: ${e.message ?: e.javaClass.simpleName}", LogLine.Kind.ERROR)
+                        miss(name, "Beklenmeyen hata, Günlük'e bak. Elle gir.")
+                    }
+                }
                 alive = SystemClock.elapsedRealtime()
-            } else if (now.minute % 15 in 2..12 && SystemClock.elapsedRealtime() - alive >= KEEP_ALIVE_MS && !Entry.busy) {
+            } else if (late in 2..12 && SystemClock.elapsedRealtime() - alive >= KEEP_ALIVE_MS && !Entry.busy) {
                 alive = SystemClock.elapsedRealtime()
-                keepAlive()
+                runCatching { keepAlive() }
             }
             // Oturum düşmüşken: kullanıcı giriş yaptı mı? (Sayfayı yenilemeden bakar, girişi bozmasın.)
             if (sessionLost && !Entry.busy && SystemClock.elapsedRealtime() - checked >= SESSION_CHECK_MS) {
@@ -117,14 +136,19 @@ object Auto {
     /** Bir dilim: oku, doğrula, gir. Giriş yapıldıysa (ya da test edildiyse) okunan değerleri döndürür. */
     private suspend fun runSlot(ctx: Context, slot: LocalDateTime, prev: Reading?): Reading? {
         val name = Values.slot(slot)
-        if (!Capture.active) { Entry.note("$name atlandı: ekran okuma kapalı.", LogLine.Kind.ERROR); miss(name, "Ekran okuma kapalı."); return null }
+        if (!Capture.active) { Entry.note("$name atlandı: ekran okuma kapalı.", LogLine.Kind.ERROR); miss(name, "Ekran okuma kapalı. Elle gir."); return null }
         var chosen: Reading? = null
         var pending: Reading? = null // şüpheli okuma, doğrulama bekliyor
         var why = "ekran görüntüsü gelmedi"
         for (i in 1..READ_TRIES) {
-            val scan = Capture.frame()?.let { Reader.read(it) }
+            val age = Capture.frameAgeMs()
+            val bmp = if (age > STALE_MS) null else Capture.frame()
+            val scan = bmp?.let { b -> Reader.read(b).also { b.recycle() } }
             if (scan != null) seen(scan)
-            if (scan != null && scan.complete) {
+            if (age > STALE_MS && age != Long.MAX_VALUE) {
+                // Ekran dakikalardır değişmedi: RustDesk donmuş ya da görünmüyor olabilir, eski değer girilmesin
+                why = "ekran ${age / 60_000} dakikadır değişmedi (RustDesk donmuş ya da görünmüyor olabilir)"
+            } else if (scan != null && scan.complete) {
                 val r = Reading(scan.yg!!, scan.og!!, scan.mw!!)
                 val err = Values.check(r)
                 when {
@@ -141,7 +165,7 @@ object Auto {
             }
             if (i < READ_TRIES) delay(READ_GAP_MS)
         }
-        val r = chosen ?: run { Entry.note("$name atlandı: $why", LogLine.Kind.ERROR); miss(name, "Değerler okunamadı: ${why.take(90)}"); return null }
+        val r = chosen ?: run { Entry.note("$name atlandı: $why", LogLine.Kind.ERROR); miss(name, "Değerler okunamadı (${why.take(80)}). Elle gir."); return null }
         Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}")
         val s = Settings.load(ctx)
         return when (val res = Entry.run(r, s.kademe, s.yag, s.testMode, slot)) {
@@ -151,10 +175,19 @@ object Auto {
         }
     }
 
-    /** Dilimler arasında ana sayfayı yeniler: oturum zaman aşımına düşmesin, düştüyse hemen görülsün. */
+    /**
+     * Dilimler arasında ana sayfayı yeniler: oturum zaman aşımına düşmesin, düştüyse hemen görülsün.
+     * Oturum ölçütü PC botundaki gibi adres: site giriş sayfasına yönlendirdiyse oturum düşmüştür.
+     * Ana sayfada olup giriş satırı gelmediyse (site bazen eksik yükler) bir kez daha yeniler; alarm vermez.
+     */
     private suspend fun keepAlive() {
-        val ok = runCatching { Page.reload() }.getOrNull() ?: return
-        if (ok) { if (sessionLost) restored() } else lost()
+        if (Page.reload()) { if (sessionLost) restored(); return }
+        if (Page.loadFailed()) { Entry.note("YTBS sayfası yüklenemedi (internet bağlantısı?); sıradaki girişte yeniden denenecek.", LogLine.Kind.WARN); return }
+        if (!Page.atHome()) { lost(); return }
+        if (Page.reload()) { if (sessionLost) restored(); return }
+        if (Page.loadFailed()) return
+        if (!Page.atHome()) lost()
+        else Entry.note("Sayfa yenilendi ama giriş satırı gelmedi; sıradaki girişte yeniden denenecek.", LogLine.Kind.WARN)
     }
 
     private fun lost(logged: Boolean = false) {

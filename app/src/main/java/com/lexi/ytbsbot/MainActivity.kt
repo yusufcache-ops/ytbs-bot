@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
                 // Geri: Ayarlar / Günlük'ten ana ekrana döner
                 BackHandler(enabled = tab != 0) { tab = 0 }
+                // Bot çalışırken ana ekranda geri: uygulamayı kapatma, arka plana al (YTBS sayfası açık kalsın)
+                BackHandler(enabled = tab == 0 && com.lexi.ytbsbot.ytbs.Auto.running) { moveTaskToBack(true) }
                 Backdrop {
                     AnimatedContent(tab, transitionSpec = { softSwap() }, label = "ekran") { t ->
                         when (t) {

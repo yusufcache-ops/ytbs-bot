@@ -125,6 +125,7 @@ object Reader {
     suspend fun read(bmp: Bitmap): Scan {
         val plain = recognize(bmp)
         val clean = withContext(Dispatchers.Default) { runCatching { isolate(bmp) }.getOrNull() }
-        return combine(plain, clean?.let { recognize(it) })
+        val second = clean?.let { c -> recognize(c).also { if (c !== bmp) c.recycle() } }
+        return combine(plain, second)
     }
 }

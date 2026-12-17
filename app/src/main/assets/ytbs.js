@@ -36,7 +36,7 @@ window.YB = (function () {
       return JSON.stringify({
         satir: !!s && k.length >= 10, secili: s ? seciliZaman(s) : null,
         dolu: k.length ? (k[0].value || '').trim() !== '' : false,
-        ajaxBos: ajaxBos(), hazir: document.readyState, url: location.href,
+        ajaxBos: ajaxBos(), hazir: document.readyState, url: location.href, eski: !!window.YB_ESKI,
         kutular: k.map(function (e) { return { deger: e.value || '', kilitli: !!(e.readOnly || e.disabled) }; })
       });
     },

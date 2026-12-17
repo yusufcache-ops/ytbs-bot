@@ -31,6 +31,11 @@ import com.lexi.ytbsbot.R
 object Capture {
     var active by mutableStateOf(false); internal set
     @Volatile internal var grabber: (() -> Bitmap?)? = null
+    /** Son karenin geldiği an (elapsedRealtime). Ekran değişmedikçe yeni kare gelmez. */
+    @Volatile internal var lastFrameAt = 0L
+
+    /** Son kare kaç ms önce geldi; hiç gelmediyse çok büyük. */
+    fun frameAgeMs(): Long = if (lastFrameAt == 0L) Long.MAX_VALUE else android.os.SystemClock.elapsedRealtime() - lastFrameAt
 
     fun start(ctx: Context, permission: Intent) {
         ctx.startForegroundService(Intent(ctx, CaptureService::class.java).putExtra(CaptureService.EXTRA_DATA, permission))
@@ -62,6 +67,7 @@ class CaptureService : Service() {
         val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
         else @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
         if (data == null) { stopSelf(); return START_NOT_STICKY }
+        if (projection != null) return START_NOT_STICKY // zaten açık
         startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         try {
             val mp = (getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).getMediaProjection(Activity.RESULT_OK, data)
@@ -88,23 +94,28 @@ class CaptureService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun newReader(w: Int, h: Int): ImageReader {
+    private fun makeReader(w: Int, h: Int): ImageReader {
         val r = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3)
         r.setOnImageAvailableListener({ src ->
             val img = runCatching { src.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
             synchronized(lock) { last?.close(); last = img }
+            Capture.lastFrameAt = android.os.SystemClock.elapsedRealtime()
         }, handler)
-        synchronized(lock) { last?.close(); last = null }
-        reader?.close()
-        reader = r
         return r
     }
 
+    private fun newReader(w: Int, h: Int): ImageReader = makeReader(w, h).also { reader = it }
+
     private fun resize(w: Int, h: Int) {
         val d = display ?: return
-        val r = newReader(w, h)
+        val old = reader
+        val r = makeReader(w, h)
+        // Önce sanal ekranı yeni yüzeye geçir, sonra eskisini kapat (kapalı yüzeye çizilmesin)
         d.resize(w, h, dpi)
         d.surface = r.surface
+        reader = r
+        synchronized(lock) { last?.close(); last = null }
+        old?.close()
     }
 
     /** Son kareyi kopyalar (kare tutulmaya devam eder: ekran değişmedikçe yenisi gelmez). */
@@ -122,6 +133,7 @@ class CaptureService : Service() {
     override fun onDestroy() {
         Capture.active = false
         Capture.grabber = null
+        Capture.lastFrameAt = 0L
         runCatching { display?.release() }
         runCatching { projection?.stop() }
         synchronized(lock) { last?.close(); last = null }

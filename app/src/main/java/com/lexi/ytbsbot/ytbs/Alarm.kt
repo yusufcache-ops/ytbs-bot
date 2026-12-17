@@ -15,7 +15,8 @@ object Alarm {
 
     fun start(ctx: Context) {
         if (ringing) return
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: run { Entry.note("Alarm sesi çalınamadı: cihazda alarm sesi tanımlı değil.", LogLine.Kind.WARN); return }
         tone = runCatching {
             RingtoneManager.getRingtone(ctx.applicationContext, uri)?.apply {
                 audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()

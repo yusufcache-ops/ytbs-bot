@@ -1,3 +1,6 @@
-- Üstteki test modu şeridi kaldırıldı
-- Ayarlar düzenlendi: sıkışık satırlar, güncelleme tek satırda
-- Günlük düzenlendi: türe göre süzgeç ve sayılar tek satırda, kayıtlar güne göre ayrılır
+- Kayıt tabloda doğrulanamazsa artık başarılı sayılmaz, alarm verir
+- Bot bir çeyreği kaçırırsa sessiz geçmez: 3 dakikaya kadar gecikmeli girer, sonrası için alarm verir
+- Ekran dakikalardır değişmediyse (RustDesk donmuş ya da görünmüyor) eski değer girilmez
+- Oturum kontrolü sayfa adresine göre; site eksik yüklenince yanlış "oturum düştü" alarmı vermez
+- Bot çalışırken geri tuşu uygulamayı kapatmaz; ekran döndürme ve bölünmüş ekranda sayfa yeniden kurulmaz
+- Test modunda ana buton "Dene" yazar (sarı); "Test" yalnızca anahtarın yanında

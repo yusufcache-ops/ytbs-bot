@@ -254,11 +254,12 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     val bmp = Capture.frame()
                     if (bmp == null) { Entry.note("Ekran görüntüsü henüz gelmedi, tekrar dene.", LogLine.Kind.WARN); return@launch }
                     // Tutmazsa kısa arayla iki kez daha dener (ekran o an yenileniyor olabilir)
-                    var r = Reader.read(bmp)
-                    for (i in 1..2) { if (r.complete) break; delay(1500); r = Reader.read(Capture.frame() ?: break) }
+                    val size = "${bmp.width}x${bmp.height}"
+                    var r = Reader.read(bmp).also { bmp.recycle() }
+                    for (i in 1..2) { if (r.complete) break; delay(1500); val b = Capture.frame() ?: break; r = Reader.read(b).also { b.recycle() } }
                     Auto.seen(r)
                     if (r.complete) Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}", LogLine.Kind.OK)
-                    else Entry.note("Okunamadı: ${r.missing} · ${r.seen.take(160)} · kare ${bmp.width}x${bmp.height}", LogLine.Kind.WARN)
+                    else Entry.note("Okunamadı: ${r.missing} · ${r.seen.take(160)} · kare $size", LogLine.Kind.WARN)
                 } finally { reading = false }
             }
         }
@@ -287,7 +288,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     androidx.compose.material3.Icon(LgIcons.Alert, null, tint = c.dangerText, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(if (Auto.sessionLost) "YTBS oturumu düştü. Aşağıdaki sayfadan giriş yap; bot kaldığı yerden devam eder."
-                        else "${Auto.missed.joinToString(", ")} girilemedi: ${Auto.missedWhy} Elle girmen gerekiyor.",
+                        else "${Auto.missed.joinToString(", ")}: ${Auto.missedWhy}",
                         style = LgType.bodySm.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Color(0xFF8E1A28), maxLines = 3,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (Alarm.ringing) Text("Sustur", style = LgType.caption, color = Color.White,
@@ -305,8 +306,14 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                         androidx.compose.material3.Icon(LgIcons.Scan, if (Capture.active) "Ekrandan oku" else "Ekran okumayı başlat",
                             tint = c.brandText.copy(alpha = if (reading) 0.4f else 1f), modifier = Modifier.size(22.dp))
                     }
-                    LgButton(if (Entry.busy) "…" else (if (s.testMode) "Test" else "Gir") + if (wide) " $slot" else "",
-                        { enter() }, Modifier.width(if (wide) 124.dp else 64.dp), kind = BtnKind.PRIMARY, enabled = !Entry.busy)
+                    val shape = RoundedCornerShape(12.dp)
+                    val bg = if (s.testMode) c.warning else c.brand
+                    Box(Modifier.width(if (wide) 124.dp else 64.dp).height(44.dp).alpha(if (Entry.busy) 0.5f else 1f)
+                        .shadow(6.dp, shape, ambientColor = bg.copy(alpha = 0.7f), spotColor = bg.copy(alpha = 0.7f)).clip(shape).background(bg)
+                        .clickable(enabled = !Entry.busy) { enter() }, contentAlignment = Alignment.Center) {
+                        Text(if (Entry.busy) "…" else (if (s.testMode) "Dene" else "Gir") + if (wide) " $slot" else "",
+                            style = LgType.button.copy(fontSize = 15.sp), color = if (s.testMode) Color(0xFF3D2600) else Color.White, maxLines = 1)
+                    }
                 }
                 // 3) Bilgi: son giriş, sayfayı yenile, test modu
                 Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -535,7 +542,10 @@ fun SettingsScreen(onBack: () -> Unit) {
         Group("Genel", m) {
             SetRow("Test modu", "Kutular doldurulur, + basılmaz", s.testMode, first = true) { set(s.copy(testMode = it)) }
             SetRow("Alarm sesi", "Oturum düşünce ya da saat girilemeyince", s.alarm) { set(s.copy(alarm = it)) }
-            SetRow("Ekran açık kalsın", "Uygulama açıkken ekran kararmaz", s.keepScreenOn) { set(s.copy(keepScreenOn = it)) }
+            SetRow("Ekran açık kalsın", "Uygulama açıkken ekran kararmaz", s.keepScreenOn) { on ->
+                set(s.copy(keepScreenOn = on))
+                (ctx as? Activity)?.window?.let { w -> val f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; if (on) w.addFlags(f) else w.clearFlags(f) }
+            }
         }
     }
     val permissions: @Composable (Modifier) -> Unit = { m ->
