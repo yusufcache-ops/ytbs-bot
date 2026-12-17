@@ -1,1 +1,1 @@
-- Bot değerleri yazarken ekran klavyesi açılmasın diye yeni yöntem: kutular yazım sırasında "klavyesiz" işaretlenir; elle yazarken klavye normal açılır
+- YTBS sayfasında bir kutuya elle dokununca sayfa artık o kutuya yakınlaşmaz; iki parmakla yakınlaştırma yine çalışır

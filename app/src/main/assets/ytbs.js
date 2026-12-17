@@ -99,4 +99,25 @@ window.YB = (function () {
     }
   };
 })();
+// Elle bir kutuya dokununca tarayıcı o kutuya yakınlaştırmasın: kutu odaktayken yakınlaştırma o anki
+// seviyede kilitlenir, odak çıkınca eski haline döner (iki parmakla yakınlaştırma yine çalışır).
+(function () {
+  if (window.YB_ZOOM) return; window.YB_ZOOM = 1;
+  var meta = null, eski = null, ekledik = false;
+  function kutu(e) { return e && e.tagName === 'INPUT' && !e.hasAttribute('data-yb-sessiz'); } // bot yazarken dokunma
+  document.addEventListener('focusin', function (ev) {
+    if (!kutu(ev.target) || meta || !window.visualViewport) return;
+    var s = window.visualViewport.scale, w = document.documentElement.clientWidth;
+    if (!(s > 0) || !(w > 0)) return;
+    meta = document.querySelector('meta[name=viewport]');
+    if (meta) { eski = meta.getAttribute('content'); ekledik = false; }
+    else { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); ekledik = true; }
+    meta.setAttribute('content', 'width=' + w + ', minimum-scale=' + s + ', maximum-scale=' + s);
+  }, true);
+  document.addEventListener('focusout', function () {
+    if (!meta) return;
+    if (ekledik) meta.parentNode && meta.parentNode.removeChild(meta); else meta.setAttribute('content', eski || '');
+    meta = null; eski = null;
+  }, true);
+})();
 'ok';
