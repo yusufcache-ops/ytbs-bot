@@ -162,16 +162,17 @@ fun timeText(text: String) = androidx.compose.ui.text.buildAnnotatedString {
 
 /** Bara'nın aç/kapa düğmesi (Ana sayfa düzeni penceresindeki gibi). */
 @Composable
-fun LgToggle(on: Boolean, enabled: Boolean = true, onColor: Color? = null, onClick: () -> Unit) {
+fun LgToggle(on: Boolean, enabled: Boolean = true, onColor: Color? = null, small: Boolean = false, onClick: () -> Unit) {
     val c = Lg.c
-    val x by androidx.compose.animation.core.animateDpAsState(if (on) 23.dp else 3.dp, tween(Lg.durBase), label = "toggle")
+    val w = if (small) 44.dp else 52.dp; val h = if (small) 26.dp else 32.dp; val knob = h - 6.dp
+    val x by androidx.compose.animation.core.animateDpAsState(if (on) w - knob - 3.dp else 3.dp, tween(Lg.durBase), label = "toggle")
     val bg by animateColorAsState(if (on) onColor ?: c.brand else c.track, tween(Lg.durBase), label = "toggleBg")
     Box(
-        Modifier.width(52.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(bg)
+        Modifier.width(w).height(h).clip(RoundedCornerShape(h / 2)).background(bg)
             .alpha(if (enabled) 1f else 0.4f).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.padding(start = x).size(26.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White))
+        Box(Modifier.padding(start = x).size(knob).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White))
     }
 }
 

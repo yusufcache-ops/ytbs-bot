@@ -1,2 +1,3 @@
-- YTBS sayfası kart içinde: panelle aynı kenar boşluğu, yuvarlak köşeler
-- Ayarlar sadeleşti: Alarm sesi ve Ekran açık kalsın, Test modu ile aynı grupta
+- Üstteki test modu şeridi kaldırıldı
+- Ayarlar düzenlendi: sıkışık satırlar, güncelleme tek satırda
+- Günlük düzenlendi: türe göre süzgeç ve sayılar tek satırda, kayıtlar güne göre ayrılır

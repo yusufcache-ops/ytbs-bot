@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.shadow
@@ -229,14 +230,6 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        // Test modu şeridi (ince): panel daraltılmış olsa da görünür
-        if (s.testMode) Row(Modifier.fillMaxWidth().background(c.testStrip).padding(horizontal = 12.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(LgIcons.Flask, null, tint = c.testStripText, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Test modu açık · kutular doldurulur, + basılmaz", style = LgType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp), color = c.testStripText, maxLines = 1)
-        }
-
         val slot = Values.slot(now)
         val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 520 // tablet
         val passed = (now.minute % 15) * 60 + now.second
@@ -429,58 +422,75 @@ private fun SubPage(title: String, onBack: () -> Unit, action: (@Composable () -
     }
 }
 
-/** Ayar grubu: başlık ve 22 dp köşeli cam kart. */
+/** Ayar grubu: küçük başlık ve cam kart. */
 @Composable
-private fun Group(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Text(title, style = LgType.section.copy(fontSize = 13.sp), color = Lg.c.inkMuted, modifier = Modifier.padding(start = 18.dp, top = 16.dp, bottom = 10.dp))
-    Column(Modifier.fillMaxWidth().glass(Lg.c, RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 4.dp), content = content)
+private fun Group(title: String, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(modifier) {
+        Text(title, style = LgType.caption, color = Lg.c.inkMuted, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 6.dp))
+        Column(Modifier.fillMaxWidth().glass(Lg.c, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 2.dp), content = content)
+    }
 }
 
-/** Günlük: girişlerin kaydı, Tümü / Hatalar süzgeci. */
+/** Ayar satırı: başlık, tek satır açıklama, sağda küçük anahtar. Satırın tamamı dokunulabilir. */
+@Composable
+private fun SetRow(title: String, desc: String, on: Boolean, first: Boolean = false, onChange: (Boolean) -> Unit) {
+    val c = Lg.c
+    if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+    Row(Modifier.fillMaxWidth().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onChange(!on) }
+        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = LgType.section, color = c.ink, maxLines = 1)
+            Text(desc, style = LgType.bodySm.copy(fontSize = 12.sp, lineHeight = 16.sp), color = c.inkFaint, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(10.dp))
+        LgToggle(on, small = true) { onChange(!on) }
+    }
+}
+
+/** Günlük: türüne göre süzülen, güne göre ayrılmış kayıtlar. */
 @Composable
 fun LogScreen(onBack: () -> Unit) {
     val c = Lg.c
-    var errorsOnly by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf("") } // "" = tümü, yoksa tür adı
     SubPage("Günlük", onBack, action = {
         Text("Temizle", style = LgType.section, color = c.brandText,
-            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { Entry.clear() }.padding(horizontal = 12.dp, vertical = 10.dp))
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { Entry.clear() }.padding(horizontal = 12.dp, vertical = 8.dp))
     }) {
-        val saved = Entry.log.count { it.kind == LogLine.Kind.OK }
-        val errs = Entry.log.count { it.kind == LogLine.Kind.ERROR }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Başarılı" to saved, "Hata" to errs, "Toplam" to Entry.log.size).forEach { (k, v) ->
-                Column(Modifier.weight(1f).glass(c, RoundedCornerShape(16.dp)).padding(12.dp)) {
-                    Text(k, style = LgType.caption, color = c.inkMuted)
-                    Text("$v", style = LgType.numLg.copy(fontSize = 24.sp), color = c.ink)
+        // Süzgeç ve sayılar tek satırda
+        Row(Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(13.dp)).background(c.glassFillStrong).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOf(Triple("", "Tümü", null), Triple("OK", "Başarılı", c.success), Triple("WARN", "Uyarı", c.warning), Triple("ERROR", "Hata", c.danger)).forEach { (key, label, dot) ->
+                val on = filter == key
+                val n = if (key.isEmpty()) Entry.log.size else Entry.log.count { it.kind.name == key }
+                Row(Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) Color.White else Color.Transparent).clickable { filter = key }
+                    .padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (dot != null) { Dot(dot, 6); Spacer(Modifier.width(5.dp)) }
+                    Text(label, style = LgType.caption, color = if (on) c.ink else c.inkMuted, maxLines = 1)
+                    Text(" $n", style = LgType.numSm.copy(fontSize = 11.sp), color = c.inkFaint, maxLines = 1)
                 }
-            }
-        }
-        Row(Modifier.padding(vertical = 12.dp).clip(RoundedCornerShape(14.dp)).background(c.glassFillStrong).padding(3.dp)) {
-            listOf(false to "Tümü", true to "Hatalar").forEach { (v, t) ->
-                val on = errorsOnly == v
-                Text(t, style = LgType.section, color = if (on) c.ink else c.inkMuted,
-                    modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(if (on) Color.White else Color.Transparent)
-                        .clickable { errorsOnly = v }.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
         val today = Entry.today()
-        val list = Entry.log.filter { !errorsOnly || it.kind == LogLine.Kind.ERROR || it.kind == LogLine.Kind.WARN }
-        Column(Modifier.weight(1f).fillMaxWidth().glass(c, RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
-            if (list.isEmpty()) Text("Henüz kayıt yok. Girişler burada görünecek.", style = LgType.bodySm, color = c.inkFaint,
-                modifier = Modifier.padding(vertical = 16.dp))
-            list.forEachIndexed { i, l ->
-                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (l.day.isBlank() || l.day == today) l.time else "${l.day} ${l.time.take(5)}", style = LgType.version.copy(fontSize = 13.sp), color = c.inkMuted)
-                    Spacer(Modifier.width(10.dp))
-                    Dot(kindColor(l.kind), 7)
+        val list = Entry.log.filter { filter.isEmpty() || it.kind.name == filter }
+        Column(Modifier.weight(1f).fillMaxWidth().glass(c, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
+            if (list.isEmpty()) Text(if (Entry.log.isEmpty()) "Henüz kayıt yok. Girişler burada görünecek." else "Bu türde kayıt yok.",
+                style = LgType.bodySm, color = c.inkFaint, modifier = Modifier.padding(vertical = 14.dp))
+            var day: String? = null
+            list.forEach { l ->
+                if (l.day != day) {
+                    day = l.day
+                    Text(if (l.day.isBlank() || l.day == today) "Bugün" else l.day, style = LgType.caption.copy(fontSize = 11.sp), color = c.inkFaint,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                } else Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                    Text(l.time, style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = 1.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(l.text, style = LgType.bodySm, color = c.ink, modifier = Modifier.weight(1f))
-                    Text(kindName(l.kind), style = LgType.caption, color = kindText(l.kind))
+                    Box(Modifier.padding(top = 6.dp)) { Dot(kindColor(l.kind), 6) }
+                    Spacer(Modifier.width(8.dp))
+                    Text(l.text, style = LgType.bodySm.copy(fontSize = 13.sp, lineHeight = 18.sp), color = if (l.kind == LogLine.Kind.ERROR) c.dangerText else c.ink, modifier = Modifier.weight(1f))
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -521,58 +531,51 @@ fun SettingsScreen(onBack: () -> Unit) {
         // Android pencereyi göstermediyse (daha önce reddedilmiş) ayar sayfasını aç
         if (!ok) open(Intent(SysSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(SysSettings.EXTRA_APP_PACKAGE, ctx.packageName))
     }
+    val general: @Composable (Modifier) -> Unit = { m ->
+        Group("Genel", m) {
+            SetRow("Test modu", "Kutular doldurulur, + basılmaz", s.testMode, first = true) { set(s.copy(testMode = it)) }
+            SetRow("Alarm sesi", "Oturum düşünce ya da saat girilemeyince", s.alarm) { set(s.copy(alarm = it)) }
+            SetRow("Ekran açık kalsın", "Uygulama açıkken ekran kararmaz", s.keepScreenOn) { set(s.copy(keepScreenOn = it)) }
+        }
+    }
+    val permissions: @Composable (Modifier) -> Unit = { m ->
+        Group("İzinler", m) {
+            SetRow("Ekran okuma", "RustDesk'teki değerleri okur", Capture.active, first = true) { on ->
+                if (on) askCapture.launch((ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent())
+                else Capture.stop(ctx)
+            }
+            SetRow("Bildirimler", "Ekran okurken bildirim gösterir", perms.notifications) { on ->
+                if (on && Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else open(Intent(SysSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(SysSettings.EXTRA_APP_PACKAGE, ctx.packageName))
+            }
+            SetRow("Pil tasarrufundan muaf", "Android botu arka planda durdurmasın", perms.battery) { on ->
+                if (on) open(Intent(SysSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+                else open(Intent(SysSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+            SetRow("Güncelleme kurma", "Yeni sürümü uygulama içinden kurar", perms.install) {
+                open(Intent(SysSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")))
+            }
+        }
+    }
 
     SubPage("Ayarlar", onBack) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Group("Trafo") {
-                Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LgTextField("Kademe", s.kademe, { set(s.copy(kademe = it.trim())) }, Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
-                    LgTextField("Yağ sıcaklığı (°C)", s.yag, { set(s.copy(yag = it.trim())) }, Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+            Group("Trafo · saat başı satırına girilir") {
+                Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ValueField("Kademe", s.kademe, "20", false, null, Modifier.weight(1f)) { set(s.copy(kademe = it.trim())) }
+                    ValueField("Yağ sıcaklığı °C", s.yag, "32", false, null, Modifier.weight(1f)) { set(s.copy(yag = it.trim())) }
                 }
-                Text("Saat başı satırlarına girilir; gün boyu kullanılır.", style = LgType.bodySm, color = c.inkFaint, modifier = Modifier.padding(bottom = 12.dp))
             }
-            Group("Genel") {
-                ToggleRow("Test modu", s.testMode, desc = "Kutular doldurulur, + basılmaz") { set(s.copy(testMode = it)) }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                ToggleRow("Alarm sesi", s.alarm, desc = "Oturum düşünce ya da bir saat girilemeyince çalar") { set(s.copy(alarm = it)) }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                ToggleRow("Ekran açık kalsın", s.keepScreenOn, desc = "Uygulama açıkken ekran kararmaz") { set(s.copy(keepScreenOn = it)) }
-            }
-            Group("İzinler") {
-                ToggleRow("Ekran okuma", Capture.active, desc = "RustDesk'teki değerleri okur. Android her açılışta yeniden sorar.") { on ->
-                    if (on) askCapture.launch((ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent())
-                    else Capture.stop(ctx)
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                ToggleRow("Bildirimler", perms.notifications, desc = "Ekran okurken bildirim gösterir") { on ->
-                    if (on && Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                        askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else open(Intent(SysSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(SysSettings.EXTRA_APP_PACKAGE, ctx.packageName))
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                ToggleRow("Pil tasarrufundan muaf", perms.battery, desc = "Android botu arka planda durdurmasın") { on ->
-                    if (on) open(Intent(SysSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
-                    else open(Intent(SysSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                ToggleRow("Güncelleme kurma", perms.install, desc = "Yeni sürümü uygulama içinden kurar") {
-                    open(Intent(SysSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")))
-                }
-                Text("Kapatmak için Android'in ayar sayfası açılır; izinleri yalnızca Android kaldırabilir.", style = LgType.bodySm, color = c.inkFaint,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-            }
-            Group("Uygulama") {
-                Row(Modifier.padding(vertical = 12.dp)) {
-                    Text("Sürüm", style = LgType.body, color = c.ink, modifier = Modifier.weight(1f))
-                    Text(BuildConfig.VERSION_NAME, style = LgType.version, color = c.inkMuted)
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                Column(Modifier.padding(vertical = 12.dp)) { UpdateSection() }
-            }
+            general(Modifier); permissions(Modifier)
+            Text("Açık bir izni kapatmak için Android'in ayar sayfası açılır.", style = LgType.caption.copy(fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
+                color = c.inkFaint, modifier = Modifier.padding(start = 14.dp, top = 6.dp))
+            Group("Uygulama") { UpdateSection() }
         }
     }
 }
 
+/** Sürüm ve güncelleme: tek satır, sağda küçük buton. */
 @Composable
 private fun UpdateSection() {
     val c = Lg.c
@@ -585,11 +588,18 @@ private fun UpdateSection() {
         is UpdateState.Available -> "Yeni sürüm hazır: ${u.info.name}"
         is UpdateState.Downloading -> "İndiriliyor · %${u.percent}"
         is UpdateState.Installing -> "Kuruluyor…"
-        UpdateState.Idle -> "Sürüm ${BuildConfig.VERSION_NAME}"
+        UpdateState.Idle -> "Güncellemeler GitHub'dan denetlenir"
     }
-    Text(status, style = LgType.bodySm, color = c.inkMuted, modifier = Modifier.padding(bottom = 6.dp))
     val busy = u is UpdateState.Checking || u is UpdateState.Downloading || u is UpdateState.Installing
-    LgButton(if (u is UpdateState.Available) "Güncelle" else "Güncellemeleri denetle", {
-        if (u is UpdateState.Available) startUpdate(ctx) else Updater.check(force = true)
-    }, kind = BtnKind.PRIMARY, enabled = !busy)
+    val update = u is UpdateState.Available
+    Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Sürüm ${BuildConfig.VERSION_NAME}", style = LgType.section, color = c.ink)
+            Text(status, style = LgType.bodySm.copy(fontSize = 12.sp, lineHeight = 16.sp), color = c.inkFaint, maxLines = 2)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(if (update) "Güncelle" else "Denetle", style = LgType.section, color = if (update) Color.White else c.brandText,
+            modifier = Modifier.alpha(if (busy) 0.5f else 1f).clip(RoundedCornerShape(12.dp)).background(if (update) c.brand else c.brand.copy(alpha = 0.08f))
+                .clickable(enabled = !busy) { if (update) startUpdate(ctx) else Updater.check(force = true) }.padding(horizontal = 14.dp, vertical = 9.dp))
+    }
 }
