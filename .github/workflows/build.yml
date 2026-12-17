@@ -33,6 +33,8 @@ jobs:
             # Telefondan kopyalanınca araya giren boşluk ve satır sonlarını temizle
             printf '%s' "$KS" | tr -d ' \n\r\t' | base64 -d > "$RUNNER_TEMP/imza.jks" \
               || { echo "::error::AKIS_KEYSTORE_B64 bozuk: metnin tamamı kopyalanmamış olabilir."; exit 1; }
+            # Teşhis (gizli bilgi göstermez): anahtar dosyası boyutu/özeti ve şifre uzunluğu
+            echo "Anahtar dosyası: $(stat -c %s "$RUNNER_TEMP/imza.jks") bayt, özet $(sha256sum "$RUNNER_TEMP/imza.jks" | cut -c1-12) (beklenen 4260 bayt); şifre ${#PW} karakter (beklenen 24)"
             keytool -list -keystore "$RUNNER_TEMP/imza.jks" -storepass "$PW" > /dev/null \
               || { echo "::error::Anahtar açılamadı: AKIS_KEYSTORE_PASSWORD yanlış ya da AKIS_KEYSTORE_B64 eksik."; exit 1; }
             echo "AKIS_KEYSTORE_PATH=$RUNNER_TEMP/imza.jks" >> "$GITHUB_ENV"
