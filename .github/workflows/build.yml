@@ -27,8 +27,17 @@ jobs:
       - name: İmza anahtarı
         env:
           KS: ${{ secrets.AKIS_KEYSTORE_B64 }}
+          # Telefondan uzun metin yapıştırmak zor: anahtar 4 parça halinde de verilebilir
+          KS1: ${{ secrets.AKIS_KS_1 }}
+          KS2: ${{ secrets.AKIS_KS_2 }}
+          KS3: ${{ secrets.AKIS_KS_3 }}
+          KS4: ${{ secrets.AKIS_KS_4 }}
           PW: ${{ secrets.AKIS_KEYSTORE_PASSWORD }}
         run: |
+          if [ -n "$KS1" ]; then
+            for n in 1 2 3 4; do v="KS$n"; echo "Parça $n: $(printf '%s' "${!v}" | tr -d ' \n\r\t' | wc -c) karakter"; done
+            KS="$KS1$KS2$KS3$KS4"
+          fi
           if [ -n "$KS" ]; then
             # Telefondan kopyalanınca araya giren boşluk ve satır sonlarını temizle
             printf '%s' "$KS" | tr -d ' \n\r\t' | base64 -d > "$RUNNER_TEMP/imza.jks" \
