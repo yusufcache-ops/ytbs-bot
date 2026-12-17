@@ -156,4 +156,16 @@ class YtbsBotTest {
         assertEquals("192.168.1.20:9000", L.parseFound("YTBS-EKRAN 9000 X", "192.168.1.20")!!.host)
         assertNull(L.parseFound("BASKA 8765 X", "192.168.1.20")); assertNull(L.parseFound("YTBS-EKRAN", "1.2.3.4"))
     }
+
+    @Test fun bildirimMetni() {
+        val S = com.lexi.ytbsbot.ytbs.BotService
+        val r = com.lexi.ytbsbot.ytbs.Reading("161,29", "32,63", "9,8")
+        val t = java.time.LocalDateTime.of(2026, 12, 17, 22, 52, 10)
+        assertEquals("Sıradaki giriş 23:00", S.status(null, t))
+        assertEquals("Son 22:45 kaydedildi · Sıradaki 23:00", S.status(com.lexi.ytbsbot.ytbs.Entry.Last("22:45", r, com.lexi.ytbsbot.ytbs.Result.Saved("22:45")), t))
+        assertEquals("Son 22:45 test edildi · Sıradaki 23:00", S.status(com.lexi.ytbsbot.ytbs.Entry.Last("22:45", r, com.lexi.ytbsbot.ytbs.Result.Tested("22:45")), t))
+        assertEquals("Son 22:45 girilemedi · Sıradaki 23:00", S.status(com.lexi.ytbsbot.ytbs.Entry.Last("22:45", r, com.lexi.ytbsbot.ytbs.Result.Failed("x")), t))
+        // Gece yarısından önce sıradaki dilim 24:00 diye yazılır (YTBS'deki gibi)
+        assertEquals("Sıradaki giriş " + com.lexi.ytbsbot.ytbs.Values.slot(java.time.LocalDateTime.of(2026, 12, 18, 0, 0)), S.status(null, java.time.LocalDateTime.of(2026, 12, 17, 23, 50)))
+    }
 }

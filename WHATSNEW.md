@@ -1,3 +1,1 @@
-- Bot artık arka planda da çalışır: Başlat'a basınca küçük bir servis açılır, uygulama arka plana alınsa ya da ekran kapansa da Android botu durdurmaz
-- Bot çalışırken "YTBS Bot çalışıyor" bildirimi görünür; dokununca uygulama açılır
-- Ayarlar > İzinler'e "Bildirimler" satırı geri geldi (bildirimin görünmesi için)
+- Bot bildirimi artık canlı durum gösterir: son girişin sonucu ve sıradaki giriş saati (ör. Son 22:45 kaydedildi · Sıradaki 23:00)
