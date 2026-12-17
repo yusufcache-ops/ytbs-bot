@@ -99,25 +99,37 @@ window.YB = (function () {
     }
   };
 })();
-// Elle bir kutuya dokununca tarayıcı o kutuya yakınlaştırmasın: kutu odaktayken yakınlaştırma o anki
-// seviyede kilitlenir, odak çıkınca eski haline döner (iki parmakla yakınlaştırma yine çalışır).
+// Elle bir kutuya dokununca tarayıcı o kutuya yakınlaştırmasın: dokunuş anında yakınlaştırma o anki seviyede
+// kısa süre kilitlenir (klavye açılırken), sonra serbest bırakılır; iki parmakla yakınlaştırma yine çalışır.
 (function () {
   if (window.YB_ZOOM) return; window.YB_ZOOM = 1;
-  var meta = null, eski = null, ekledik = false;
+  var KILIT_MS = 1500;
+  var meta = null, eski = null, bizim = false, genislik = 0, sayac = null, kilitli = false;
   function kutu(e) { return e && e.tagName === 'INPUT' && !e.hasAttribute('data-yb-sessiz'); } // bot yazarken dokunma
-  document.addEventListener('focusin', function (ev) {
-    if (!kutu(ev.target) || meta || !window.visualViewport) return;
-    var s = window.visualViewport.scale, w = document.documentElement.clientWidth;
-    if (!(s > 0) || !(w > 0)) return;
-    meta = document.querySelector('meta[name=viewport]');
-    if (meta) { eski = meta.getAttribute('content'); ekledik = false; }
-    else { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); ekledik = true; }
-    meta.setAttribute('content', 'width=' + w + ', minimum-scale=' + s + ', maximum-scale=' + s);
-  }, true);
-  document.addEventListener('focusout', function () {
-    if (!meta) return;
-    if (ekledik) meta.parentNode && meta.parentNode.removeChild(meta); else meta.setAttribute('content', eski || '');
-    meta = null; eski = null;
-  }, true);
+  function kilitle(ev) {
+    if (!kutu(ev.target) || !window.visualViewport) return;
+    var s = window.visualViewport.scale;
+    if (!(s > 0)) return;
+    if (!meta) {
+      genislik = document.documentElement.clientWidth;
+      if (!(genislik > 0)) return;
+      meta = document.querySelector('meta[name=viewport]');
+      if (meta) { eski = meta.getAttribute('content'); bizim = false; }
+      else { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); bizim = true; }
+    }
+    meta.setAttribute('content', 'width=' + genislik + ', minimum-scale=' + s + ', maximum-scale=' + s);
+    kilitli = true;
+    clearTimeout(sayac); sayac = setTimeout(birak, KILIT_MS);
+  }
+  // Etiketi silmek tarayıcıda kilidi kaldırmayabiliyor: serbest sınırlarla yeniden yazılır
+  function birak() {
+    clearTimeout(sayac);
+    if (!meta || !kilitli) return;
+    kilitli = false;
+    meta.setAttribute('content', bizim ? 'width=' + genislik + ', minimum-scale=0.25, maximum-scale=5, user-scalable=yes' : (eski || ''));
+  }
+  document.addEventListener('pointerdown', kilitle, true); // zaten seçili kutuya yeniden dokunuş için
+  document.addEventListener('focusin', kilitle, true);
+  document.addEventListener('focusout', birak, true);
 })();
 'ok';

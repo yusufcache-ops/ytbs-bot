@@ -1,1 +1,1 @@
-- YTBS sayfasında bir kutuya elle dokununca sayfa artık o kutuya yakınlaşmaz; iki parmakla yakınlaştırma yine çalışır
+- Kutuya dokunduktan sonra iki parmakla yakınlaştırma çalışmıyordu, düzeltildi: kilit yalnızca dokunuş anında kısa süre devrede kalır
