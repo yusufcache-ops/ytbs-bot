@@ -1,4 +1,4 @@
-- Ekran görüntüsü bazı cihazlarda hiç alınamıyordu ("henüz gelmedi"): düzeltildi, alınamazsa gerçek hata Günlük'e yazılır
-- Ekrandaki başka yazılar (YTBS tablosundaki "33 kV" başlığı gibi) artık SCADA değeri sanılmaz
-- Oturum kapalıyken kaçan saatler de uyarı kartında listelenir
-- Başlat'a tam çeyrekte basılınca ekran okuma hazır olana kadar beklenir
+- Kaydetmeden önce on kutu birlikte yeniden okunur; kademe ya da yağ silinmişse yeniden yazılır, olmazsa kaydedilmez
+- Saat başı girişinde kademe ve yağ değerleri Günlük'e yazılır; kutu kilitliyse sebebi de
+- Ayarlar'da kademe ve yağ boşken örnek sayı görünmez; boşsa ana sayfada uyarı çıkar
+- Test modu Ayarlar'dan kaldırıldı (ana sayfada duruyor)

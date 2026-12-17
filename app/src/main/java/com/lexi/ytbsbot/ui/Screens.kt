@@ -224,8 +224,6 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
         val err = Values.check(r)
         if (err != null) { Entry.note("Giriş yapılmadı: $err", LogLine.Kind.ERROR); return }
         val now = java.time.LocalDateTime.now()
-        if (now.minute / 15 == 0 && !s.testMode && (s.kademe.isBlank() || s.yag.isBlank()))
-            Entry.note("Saat başı: kademe/yağ boş, Ayarlar'dan gir (boş bırakılacak).", LogLine.Kind.WARN)
         scope.launch { Entry.run(r, s.kademe, s.yag, s.testMode, now) }
     }
 
@@ -301,6 +299,14 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                         modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(10.dp)).background(c.danger).clickable { Alarm.stop() }.padding(horizontal = 10.dp, vertical = 8.dp))
                     if (!Auto.sessionLost) Text("Tamam", style = LgType.caption, color = c.brandText,
                         modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(10.dp)).clickable { Auto.dismissMissed() }.padding(horizontal = 10.dp, vertical = 8.dp))
+                }
+                // Kademe ya da yağ girilmemiş: saat başı satırları eksik girilir
+                if (s.kademe.isBlank() || s.yag.isBlank()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.warning.copy(alpha = 0.14f))
+                    .clickable(onClick = onSettings).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(LgIcons.Alert, null, tint = c.warningText, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Kademe ve yağ sıcaklığı girilmemiş; saat başı satırlarında boş kalır. Girmek için dokun.",
+                        style = LgType.bodySm.copy(fontSize = 12.sp, lineHeight = 16.sp), color = c.warningText, modifier = Modifier.weight(1f))
                 }
                 // 2) Değerler: okunan değer kutuda görünür, elle de değiştirilebilir
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -545,8 +551,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
     val general: @Composable (Modifier) -> Unit = { m ->
         Group("Genel", m) {
-            SetRow("Test modu", "Kutular doldurulur, + basılmaz", s.testMode, first = true) { set(s.copy(testMode = it)) }
-            SetRow("Alarm sesi", "Oturum düşünce ya da saat girilemeyince", s.alarm) { set(s.copy(alarm = it)) }
+            SetRow("Alarm sesi", "Oturum düşünce ya da saat girilemeyince", s.alarm, first = true) { set(s.copy(alarm = it)) }
             SetRow("Ekran açık kalsın", "Uygulama açıkken ekran kararmaz", s.keepScreenOn) { on ->
                 set(s.copy(keepScreenOn = on))
                 (ctx as? Activity)?.window?.let { w -> val f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; if (on) w.addFlags(f) else w.clearFlags(f) }
@@ -578,8 +583,8 @@ fun SettingsScreen(onBack: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             Group("Trafo · saat başı satırına girilir") {
                 Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ValueField("Kademe", s.kademe, "20", false, null, Modifier.weight(1f)) { set(s.copy(kademe = it.trim())) }
-                    ValueField("Yağ sıcaklığı °C", s.yag, "32", false, null, Modifier.weight(1f)) { set(s.copy(yag = it.trim())) }
+                    ValueField("Kademe", s.kademe, "girilmedi", false, null, Modifier.weight(1f)) { set(s.copy(kademe = it.trim())) }
+                    ValueField("Yağ sıcaklığı °C", s.yag, "girilmedi", false, null, Modifier.weight(1f)) { set(s.copy(yag = it.trim())) }
                 }
             }
             general(Modifier); permissions(Modifier)

@@ -98,7 +98,9 @@ object Entry {
         val slot = Values.slot(now)
         val hourly = now.minute / 15 == 0
         val boxes = Values.boxes(r, hourly, kademe, yag)
-        note("$slot girişi başlıyor (YG ${r.yg}, OG ${r.og}, MW ${r.mw})${if (test) " · test" else ""}")
+        note("$slot girişi başlıyor (YG ${r.yg}, OG ${r.og}, MW ${r.mw}${if (hourly) ", kademe ${kademe.ifBlank { "boş" }}, yağ ${yag.ifBlank { "boş" }}" else ""})${if (test) " · test" else ""}")
+        if (hourly && (kademe.isBlank() || yag.isBlank()))
+            note("Saat başı: Ayarlar'da kademe ya da yağ boş; bu kutular boş bırakılacak.", LogLine.Kind.WARN)
 
         // 1) Giriş satırı var mı? Yoksa sayfayı yükle; yine yoksa oturum düşmüş
         if (!Page.js("durum()").optBoolean("satir")) {
@@ -127,7 +129,11 @@ object Entry {
             for (i in 0 until 10) {
                 val want = boxes[i]
                 if (info.getJSONObject(i).optBoolean("kilitli")) {
-                    if (want.isNotEmpty() && !test) bad += i
+                    if (want.isNotEmpty()) {
+                        val name = if (i == 6) "Kademe" else if (i == 7) "Yağ" else "Kutu ${i + 1}"
+                        if (test) note("$name kutusu kilitli, \"$want\" yazılamadı (seçili saat, saat başı olmayabilir). Testte atlandı.", LogLine.Kind.WARN)
+                        else { note("$name kutusu kilitli ama \"$want\" yazılması gerekiyor.", LogLine.Kind.ERROR); bad += i }
+                    }
                     continue
                 }
                 if (!writeBox(i, want)) bad += i
@@ -135,6 +141,22 @@ object Entry {
                 delay(150)
             }
             Page.js("birak()")
+            // Son kontrol: kutular yazıldıktan sonra site satırı yenileyip bir değeri silmiş olabilir.
+            // Kaydetmeden önce on kutuyu birlikte yeniden oku (kademe ve yağ dahil).
+            if (bad.isEmpty()) {
+                Page.ajaxIdle(5000); delay(300)
+                val now2 = Page.js("durum()").optJSONArray("kutular")
+                if (now2 == null || now2.length() < 10) bad += 0
+                else for (i in 0 until 10) {
+                    val o = now2.getJSONObject(i)
+                    if (o.optBoolean("kilitli")) continue // kilitli kutular yukarıda ele alındı
+                    if (!Values.same(o.optString("deger"), boxes[i])) {
+                        val name = listOf("YG", "kutu 2", "eksi MW", "kutu 4", "MW", "MWh", "Kademe", "Yağ", "MW (33 kV)", "OG")[i]
+                        note("$name sonradan değişmiş: yazılan \"${boxes[i]}\", kutuda \"${o.optString("deger")}\".", LogLine.Kind.WARN)
+                        bad += i
+                    }
+                }
+            }
             if (bad.isEmpty()) { ok = true; break }
             note("Doğrulanamayan kutular: $bad (deneme $attempt)", LogLine.Kind.WARN)
             if (attempt < TRIES) { delay(5000L * attempt); Page.reload() }
