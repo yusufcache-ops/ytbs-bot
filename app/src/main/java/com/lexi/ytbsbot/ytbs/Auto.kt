@@ -28,6 +28,18 @@ object Auto {
     /** Son otomatik okuma (ana ekranda gösterilir). */
     var lastRead by mutableStateOf<Reading?>(null); private set
     var sessionLost by mutableStateOf(false); private set
+    /** Girilemeyen saatler ve son sebep (ana ekrandaki uyarı kartı). Kullanıcı kapatana kadar kalır. */
+    var missed by mutableStateOf<List<String>>(emptyList()); private set
+    var missedWhy by mutableStateOf(""); private set
+
+    fun dismissMissed() { missed = emptyList(); missedWhy = ""; Alarm.stop() }
+
+    /** Bir saat girilemedi: kartı göster, alarm çal (elle girilmesi gerekir). */
+    private fun miss(slot: String, why: String) {
+        missed = (missed + slot).takeLast(8)
+        missedWhy = why
+        app?.let { if (Settings.load(it).alarm) Alarm.start(it) }
+    }
 
     private const val READ_TRIES = 8          // PC: OKUMA_DENEME
     private const val READ_GAP_MS = 5_000L
@@ -99,7 +111,7 @@ object Auto {
     /** Bir dilim: oku, doğrula, gir. Giriş yapıldıysa (ya da test edildiyse) okunan değerleri döndürür. */
     private suspend fun runSlot(ctx: Context, slot: LocalDateTime, prev: Reading?): Reading? {
         val name = Values.slot(slot)
-        if (!Capture.active) { Entry.note("$name atlandı: ekran okuma kapalı.", LogLine.Kind.ERROR); return null }
+        if (!Capture.active) { Entry.note("$name atlandı: ekran okuma kapalı.", LogLine.Kind.ERROR); miss(name, "Ekran okuma kapalı."); return null }
         var chosen: Reading? = null
         var pending: Reading? = null // şüpheli okuma, doğrulama bekliyor
         var why = "ekran görüntüsü gelmedi"
@@ -122,14 +134,14 @@ object Auto {
             }
             if (i < READ_TRIES) delay(READ_GAP_MS)
         }
-        val r = chosen ?: run { Entry.note("$name atlandı: $why", LogLine.Kind.ERROR); return null }
+        val r = chosen ?: run { Entry.note("$name atlandı: $why", LogLine.Kind.ERROR); miss(name, "Değerler okunamadı: ${why.take(90)}"); return null }
         lastRead = r
         Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}")
         val s = Settings.load(ctx)
         return when (val res = Entry.run(r, s.kademe, s.yag, s.testMode, slot)) {
             is Result.Saved, is Result.Tested -> { if (sessionLost) restored(); r }
             Result.LoggedOut -> { lost(logged = true); null } // Entry günlüğe yazdı
-            is Result.Failed -> null
+            is Result.Failed -> { miss(name, res.reason); null }
         }
     }
 

@@ -256,6 +256,26 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     Text("Alarm çalıyor", style = LgType.numSm, color = Color(0xFF8E1A28))
                 }
             }
+            // Girilemeyen saat uyarısı (okuma tutmadı ya da giriş yapılamadı)
+            if (!Auto.sessionLost && Auto.missed.isNotEmpty()) Column(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp))
+                .border(1.dp, c.danger.copy(alpha = 0.3f), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(c.danger.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(LgIcons.Close, null, tint = c.dangerText, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("${Auto.missed.joinToString(", ")} girişi yapılmadı", style = LgType.label, color = Color(0xFF8E1A28))
+                        Text("${Auto.missedWhy} Bu saati elle girmen gerekiyor.", style = LgType.bodySm, color = c.inkMuted)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (Alarm.ringing) Text("Alarmı sustur", style = LgType.section, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.danger).clickable { Alarm.stop() }.padding(horizontal = 14.dp, vertical = 10.dp))
+                    Text("Tamam", style = LgType.section, color = c.brandText,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.brand.copy(alpha = 0.08f)).clickable { Auto.dismissMissed() }.padding(horizontal = 14.dp, vertical = 10.dp))
+                }
+            }
             // Sıradaki giriş: geri sayım ve Başlat / Durdur
             Row(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -462,7 +482,7 @@ fun LogScreen(onBack: () -> Unit) {
     var errorsOnly by rememberSaveable { mutableStateOf(false) }
     SubPage("Günlük", onBack, action = {
         Text("Temizle", style = LgType.section, color = c.brandText,
-            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { Entry.log.clear() }.padding(horizontal = 12.dp, vertical = 10.dp))
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { Entry.clear() }.padding(horizontal = 12.dp, vertical = 10.dp))
     }) {
         val saved = Entry.log.count { it.kind == LogLine.Kind.OK }
         val errs = Entry.log.count { it.kind == LogLine.Kind.ERROR }
@@ -482,6 +502,7 @@ fun LogScreen(onBack: () -> Unit) {
                         .clickable { errorsOnly = v }.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
+        val today = Entry.today()
         val list = Entry.log.filter { !errorsOnly || it.kind == LogLine.Kind.ERROR || it.kind == LogLine.Kind.WARN }
         Column(Modifier.weight(1f).fillMaxWidth().glass(c, RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
             if (list.isEmpty()) Text("Henüz kayıt yok. Girişler burada görünecek.", style = LgType.bodySm, color = c.inkFaint,
@@ -489,7 +510,7 @@ fun LogScreen(onBack: () -> Unit) {
             list.forEachIndexed { i, l ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
                 Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(l.time, style = LgType.version.copy(fontSize = 13.sp), color = c.inkMuted)
+                    Text(if (l.day.isBlank() || l.day == today) l.time else "${l.day} ${l.time.take(5)}", style = LgType.version.copy(fontSize = 13.sp), color = c.inkMuted)
                     Spacer(Modifier.width(10.dp))
                     Dot(kindColor(l.kind), 7)
                     Spacer(Modifier.width(8.dp))
@@ -525,7 +546,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Group("Tablet") {
                 ToggleRow("Ekran açık kalsın", s.keepScreenOn, desc = "Uygulama açıkken ekran kararmaz") { set(s.copy(keepScreenOn = it)) }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                ToggleRow("Oturum düşünce alarm sesi", s.alarm, desc = "Sustur'a basılana ya da giriş yapılana kadar çalar") { set(s.copy(alarm = it)) }
+                ToggleRow("Alarm sesi", s.alarm, desc = "Oturum düşünce ya da bir saat girilemeyince çalar") { set(s.copy(alarm = it)) }
             }
             Group("Uygulama") {
                 Row(Modifier.padding(vertical = 12.dp)) {

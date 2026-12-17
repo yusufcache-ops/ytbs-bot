@@ -9,7 +9,21 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /** Günlük ekranda görünen satır. */
-data class LogLine(val time: String, val text: String, val kind: Kind) { enum class Kind { INFO, OK, WARN, ERROR } }
+data class LogLine(val time: String, val text: String, val kind: Kind, val day: String = "") {
+    enum class Kind { INFO, OK, WARN, ERROR }
+
+    /** Dosyadaki tek satır: gün, saat, tür, metin (sekmeyle ayrılmış). */
+    fun encode(): String = listOf(day, time, kind.name, text.replace('\t', ' ').replace('\n', ' ')).joinToString("\t")
+
+    companion object {
+        fun decode(line: String): LogLine? {
+            val p = line.split('\t', limit = 4)
+            if (p.size < 4) return null
+            val k = Kind.entries.firstOrNull { it.name == p[2] } ?: return null
+            return LogLine(p[1], p[3], k, p[0])
+        }
+    }
+}
 
 /** Bir girişin sonucu. */
 sealed interface Result {
@@ -31,9 +45,38 @@ object Entry {
     private const val TRIES = 3
     private val hm = DateTimeFormatter.ofPattern("HH:mm:ss")
 
+    private const val KEEP = 500
+    private val dm = DateTimeFormatter.ofPattern("dd.MM")
+    private var file: java.io.File? = null
+
+    /** Günlüğü dosyadan yükler; bundan sonra her satır dosyaya da yazılır (uygulama kapansa da kalır). */
+    fun init(ctx: android.content.Context) {
+        if (file != null) return
+        val f = java.io.File(ctx.filesDir, "gunluk.tsv")
+        file = f
+        runCatching {
+            if (!f.exists()) return@runCatching
+            val all = f.readLines()
+            val lines = all.takeLast(KEEP)
+            if (all.size > KEEP * 2) f.writeText(lines.joinToString("\n", postfix = "\n")) // dosya büyümesin
+            log.addAll(lines.mapNotNull { LogLine.decode(it) }.reversed())
+        }
+    }
+
+    /** Günlüğü temizler (dosyayla birlikte). */
+    fun clear() {
+        log.clear()
+        runCatching { file?.delete() }
+    }
+
+    fun today(): String = LocalDateTime.now().format(dm)
+
     fun note(text: String, kind: LogLine.Kind = LogLine.Kind.INFO) {
-        log.add(0, LogLine(LocalDateTime.now().format(hm), text, kind))
-        while (log.size > 200) log.removeAt(log.lastIndex)
+        val now = LocalDateTime.now()
+        val line = LogLine(now.format(hm), text, kind, now.format(dm))
+        log.add(0, line)
+        runCatching { file?.appendText(line.encode() + "\n") }
+        while (log.size > KEEP) log.removeAt(log.lastIndex)
     }
 
     suspend fun run(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime = LocalDateTime.now()): Result {

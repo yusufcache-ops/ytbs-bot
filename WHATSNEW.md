@@ -1,2 +1,2 @@
-- Ekran okuma iyileştirildi: her kare iki yoldan okunur, küçük rakamlar büyütülür, çelişen okuma alınmaz
-- Oturum düşünce alarm çalar ve uyarı kartı çıkar; giriş yapınca bot kendiliğinden devam eder
+- Bir saat girilemeyince (okuma tutmadı ya da giriş yapılamadı) alarm çalar ve uyarı kartı çıkar
+- Günlük kalıcı: uygulama kapansa da silinmez, Temizle ile silinir

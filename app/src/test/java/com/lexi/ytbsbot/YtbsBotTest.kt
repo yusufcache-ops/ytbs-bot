@@ -99,4 +99,13 @@ class YtbsBotTest {
         // Ayıklanmış görüntü yoksa düz okuma geçerli
         assertEquals("159,07", R.combine(S("159,07", "32,17", "11,0"), null).yg)
     }
+
+    @Test fun gunlukSatiriDosyayaYazilipOkunur() {
+        val L = com.lexi.ytbsbot.ytbs.LogLine
+        val l = com.lexi.ytbsbot.ytbs.LogLine("14:00:12", "14:00 kaydedildi\tve doğrulandı", com.lexi.ytbsbot.ytbs.LogLine.Kind.OK, "17.12")
+        val back = L.decode(l.encode())!!
+        assertEquals("17.12", back.day); assertEquals("14:00:12", back.time)
+        assertEquals(com.lexi.ytbsbot.ytbs.LogLine.Kind.OK, back.kind); assertEquals("14:00 kaydedildi ve doğrulandı", back.text)
+        assertNull(L.decode("bozuk satır")); assertNull(L.decode("17.12\t14:00\tYOK\tx"))
+    }
 }
