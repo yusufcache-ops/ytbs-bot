@@ -315,7 +315,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                             style = LgType.button.copy(fontSize = 15.sp), color = if (s.testMode) Color(0xFF3D2600) else Color.White, maxLines = 1)
                     }
                 }
-                // 3) Bilgi: son giriş, sayfayı yenile (test modu Ayarlar'da; açıkken buton sarı ve "Dene" yazar)
+                // 3) Bilgi: son giriş, sayfayı yenile, test modu (açıkken buton sarı ve "Dene" yazar)
                 Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                     val last = Entry.last
                     if (last != null) {
@@ -338,6 +338,8 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).clickable { YtbsPage.view(ctx).loadUrl(YtbsPage.HOME) }, contentAlignment = Alignment.Center) {
                         androidx.compose.material3.Icon(LgIcons.Refresh, "YTBS sayfasını yenile", tint = c.inkMuted, modifier = Modifier.size(16.dp))
                     }
+                    Text("Test", style = LgType.caption, color = c.inkMuted, modifier = Modifier.padding(start = 6.dp, end = 6.dp))
+                    LgToggle(s.testMode, onColor = c.warning, small = true) { s = s.copy(testMode = !s.testMode).also { it.save(ctx) } }
                 }
             }
         }

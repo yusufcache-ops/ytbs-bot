@@ -1,2 +1,2 @@
 - Günlük ve Ayarlar başlığı sıkışık tasarımda
-- Test modu anahtarı ana sayfadan kaldırıldı (Ayarlar'da duruyor)
+- Test modunda ana buton "Dene" yazar; test anahtarı ana sayfada duruyor
