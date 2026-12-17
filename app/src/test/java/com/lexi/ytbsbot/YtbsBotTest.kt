@@ -45,4 +45,22 @@ class YtbsBotTest {
         assertEquals("24:00", com.lexi.ytbsbot.ytbs.Values.slot(d.atTime(0, 5)))
         assertEquals("00:15", com.lexi.ytbsbot.ytbs.Values.slot(d.atTime(0, 15)))
     }
+
+    @Test fun ekranYazisindanDegerler() {
+        val ekran = "SCADA\n189FES\n159,65 kV\n40,9 A\n11,1 MW\n0,0 MVAr\nV : 32,20 kV\nI : 197,0 A\n???? kV\n???? A\n17.12.2026 15:18:50\n205%"
+        val s = com.lexi.ytbsbot.ocr.Reader.parse(ekran)
+        assertEquals("159,65", s.yg); assertEquals("32,20", s.og); assertEquals("11,1", s.mw); assertTrue(s.complete)
+        // Nokta ile okunursa virgüle çevrilir; birim bitişik olabilir
+        val n = com.lexi.ytbsbot.ocr.Reader.parse("160.06kV 10.3 MW 32.28 kV")
+        assertEquals("160,06", n.yg); assertEquals("32,28", n.og); assertEquals("10,3", n.mw)
+    }
+
+    @Test fun belirsizYaDaEksikOkumaBosKalir() {
+        // İki farklı OG adayı: tahmin etme
+        val s = com.lexi.ytbsbot.ocr.Reader.parse("159,65 kV 11,1 MW 32,20 kV 31,90 kV")
+        assertEquals("159,65", s.yg); assertNull(s.og); assertFalse(s.complete)
+        // MVAr MW sayılmaz, aralık dışı kV alınmaz
+        val e = com.lexi.ytbsbot.ocr.Reader.parse("0,0 MVAr 400,0 kV 197,0 A")
+        assertNull(e.yg); assertNull(e.og); assertNull(e.mw)
+    }
 }

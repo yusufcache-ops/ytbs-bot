@@ -1,1 +1,1 @@
-- YTBS ölçüm tablosu artık görünür (sayfa yüksekliği düzeltildi)
+- Ekrandan okuma: RustDesk'teki YG, OG ve MW değerlerini kutulara getirir (giriş yapmaz)

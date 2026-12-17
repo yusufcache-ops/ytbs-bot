@@ -19,6 +19,8 @@ android {
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+        // Yazı tanıma kitaplığı her işlemci türü için ~11 MB ekler; tablet ve telefon arm64
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     // Güncellemenin üzerine kurulabilmesi için her sürüm aynı anahtarla imzalanmalı.
@@ -63,6 +65,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.webkit:webkit:1.12.1") // YTBS sayfası (WebView) ayarları
+    implementation("com.google.mlkit:text-recognition:16.0.1") // RustDesk ekranındaki sayıları okur (cihazda çalışır)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // birim testlerinde gerçek JSON ayrıştırma
 }

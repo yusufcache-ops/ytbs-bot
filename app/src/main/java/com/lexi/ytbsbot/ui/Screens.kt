@@ -10,6 +10,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import com.lexi.ytbsbot.ytbs.Entry
+import com.lexi.ytbsbot.ocr.Capture
+import com.lexi.ytbsbot.ocr.Reader
 import com.lexi.ytbsbot.ytbs.LogLine
 import com.lexi.ytbsbot.ytbs.Page as YtbsPage
 import com.lexi.ytbsbot.ytbs.Reading
@@ -175,6 +177,12 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
     var mw by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) { s = Settings.load(ctx) }
+    var reading by remember { mutableStateOf(false) }
+    val askCapture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val data = res.data
+        if (res.resultCode == Activity.RESULT_OK && data != null) Capture.start(ctx, data)
+        else Entry.note("Ekran okuma izni verilmedi.", LogLine.Kind.WARN)
+    }
 
     fun enter() {
         val r = Reading(Values.normalize(yg) ?: "", Values.normalize(og) ?: "", Values.normalize(mw) ?: "")
@@ -246,6 +254,25 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     Num("MW", mw, "7,9", Modifier.weight(1f)) { mw = it }
                     LgButton(if (Entry.busy) "Giriliyor…" else if (s.testMode) "Test et $slot" else "Şimdi gir $slot",
                         { enter() }, Modifier.weight(1.4f), kind = BtnKind.PRIMARY, enabled = !Entry.busy)
+                }
+                // Ekrandan okuma: RustDesk'teki değerleri kutulara getirir (giriş yapmaz)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LgButton(if (!Capture.active) "Ekran okumayı başlat" else if (reading) "Okunuyor…" else "Ekrandan oku", {
+                        if (!Capture.active) askCapture.launch((ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent())
+                        else scope.launch {
+                            reading = true
+                            try {
+                                val bmp = Capture.frame()
+                                if (bmp == null) { Entry.note("Ekran görüntüsü henüz gelmedi, tekrar dene.", LogLine.Kind.WARN); return@launch }
+                                val r = Reader.read(bmp)
+                                r.yg?.let { yg = it }; r.og?.let { og = it }; r.mw?.let { mw = it }
+                                if (r.complete) Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}", LogLine.Kind.OK)
+                                else Entry.note("Okunamadı: " + listOfNotNull("YG".takeIf { r.yg == null }, "OG".takeIf { r.og == null }, "MW".takeIf { r.mw == null }).joinToString(", ") +
+                                    " · görülen: ${r.seen.ifBlank { "değer yok" }.take(120)} · kare ${bmp.width}x${bmp.height}", LogLine.Kind.WARN)
+                            } finally { reading = false }
+                        }
+                    }, Modifier.weight(1f), kind = BtnKind.GLASS, enabled = !reading)
+                    if (Capture.active) LgButton("Durdur", { Capture.stop(ctx) }, Modifier.width(96.dp), kind = BtnKind.GHOST)
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
                 Row(verticalAlignment = Alignment.CenterVertically) {
