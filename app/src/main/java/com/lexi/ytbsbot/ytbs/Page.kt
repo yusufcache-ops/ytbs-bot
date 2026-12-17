@@ -24,6 +24,9 @@ object Page {
 
     fun view(ctx: Context): WebView = web ?: WebView(ctx.applicationContext).also { w ->
         helpers = ctx.assets.open("ytbs.js").bufferedReader().readText()
+        // Yükseklik "içeriğe göre" kalırsa WebView sayfaya ekran yüksekliğini 0 bildirir;
+        // YTBS'nin ekran yüksekliğine göre boyutlanan ölçüm tablosu görünmez olur (satırlar sayfada vardır ama çizilmez).
+        w.layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
         w.settings.javaScriptEnabled = true
         w.settings.domStorageEnabled = true
         w.settings.loadWithOverviewMode = true
@@ -40,7 +43,7 @@ object Page {
             override fun onPageFinished(view: WebView, url: String?) {
                 loading = false
                 CookieManager.getInstance().flush() // oturum çerezi kalıcı olsun
-                if (url?.contains("YTBSAnaSayfa", true) == true) view.postDelayed({ probe(view) }, 3000)
+                if (url?.contains("YTBSAnaSayfa", true) == true) view.postDelayed({ probe(view) }, 8000) // tablo sayfadan sonra gelebilir
             }
         }
         // Sayfanın kendi JS hataları Günlük'e düşsün (boş sayfa teşhisi)
@@ -61,13 +64,18 @@ object Page {
 
     /** Ana sayfa açıldı ama giriş satırı yoksa sayfanın durumunu Günlük'e yazar. */
     private fun probe(v: WebView) {
-        val code = "(function(){var q=function(s){return document.querySelectorAll(s).length};var r=false,t=document.querySelectorAll('tr');" +
-            "for(var i=0;i<t.length;i++){if(!t[i].querySelector('tr')&&t[i].querySelectorAll('input[type=text]').length>=10){r=true;break}}" +
-            "return JSON.stringify({r:r,w:window.innerWidth,k:q('input[type=text]'),s:q('tr'),f:q('iframe,frame,object,embed'),m:(document.body?document.body.innerText.length:0),u:location.pathname})})()"
+        val code = "(function(){var q=function(s){return document.querySelectorAll(s).length};var r=null,t=document.querySelectorAll('tr');" +
+            "for(var i=0;i<t.length;i++){if(!t[i].querySelector('tr')&&t[i].querySelectorAll('input[type=text]').length>=10){r=t[i];break}}" +
+            "var fr=[].slice.call(document.querySelectorAll('iframe,frame')).map(function(f){return (f.getAttribute('src')||'-').split('?')[0].split('/').pop().slice(0,24)+' '+f.offsetWidth+'x'+f.offsetHeight}).join(', ');" +
+            "return JSON.stringify({r:!!r,rh:r?Math.round(r.getBoundingClientRect().height):-1,w:window.innerWidth,h:window.innerHeight,k:q('input[type=text]'),s:q('tr'),f:fr,m:(document.body?document.body.innerText.length:0),u:location.pathname})})()"
         v.evaluateJavascript(code) { raw ->
             val o = runCatching { JSONObject(org.json.JSONTokener(raw).nextValue() as String) }.getOrNull() ?: return@evaluateJavascript
-            if (!o.optBoolean("r") && o.optString("u").contains("YTBSAnaSayfa", true))
-                Entry.note("Giriş satırı yok · genişlik ${o.optInt("w")}, kutu ${o.optInt("k")}, satır ${o.optInt("s")}, çerçeve ${o.optInt("f")}, metin ${o.optInt("m")}", LogLine.Kind.WARN)
+            if (!o.optString("u").contains("YTBSAnaSayfa", true)) return@evaluateJavascript
+            val size = "ekran ${o.optInt("w")}x${o.optInt("h")}"
+            when {
+                !o.optBoolean("r") -> Entry.note("Giriş satırı yok · $size, kutu ${o.optInt("k")}, satır ${o.optInt("s")}, metin ${o.optInt("m")}, çerçeve: ${o.optString("f").ifBlank { "yok" }}", LogLine.Kind.WARN)
+                o.optInt("rh") <= 0 || o.optInt("h") <= 0 -> Entry.note("Giriş satırı var ama görünmüyor · $size, satır yüksekliği ${o.optInt("rh")}", LogLine.Kind.WARN)
+            }
         }
     }
 

@@ -1,1 +1,1 @@
-- YTBS sayfası masaüstü Chrome gibi açılır (değerler sayfası boş geliyordu); sayfa hataları Günlük'e yazılır
+- YTBS ölçüm tablosu artık görünür (sayfa yüksekliği düzeltildi)
