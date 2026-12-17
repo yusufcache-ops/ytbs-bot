@@ -315,7 +315,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                             style = LgType.button.copy(fontSize = 15.sp), color = if (s.testMode) Color(0xFF3D2600) else Color.White, maxLines = 1)
                     }
                 }
-                // 3) Bilgi: son giriş, sayfayı yenile, test modu
+                // 3) Bilgi: son giriş, sayfayı yenile (test modu Ayarlar'da; açıkken buton sarı ve "Dene" yazar)
                 Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                     val last = Entry.last
                     if (last != null) {
@@ -338,8 +338,6 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).clickable { YtbsPage.view(ctx).loadUrl(YtbsPage.HOME) }, contentAlignment = Alignment.Center) {
                         androidx.compose.material3.Icon(LgIcons.Refresh, "YTBS sayfasını yenile", tint = c.inkMuted, modifier = Modifier.size(16.dp))
                     }
-                    Text("Test", style = LgType.caption, color = c.inkMuted, modifier = Modifier.padding(start = 6.dp, end = 6.dp))
-                    LgToggle(s.testMode, onColor = c.warning) { s = s.copy(testMode = !s.testMode).also { it.save(ctx) } }
                 }
             }
         }
@@ -418,11 +416,10 @@ private fun kindName(k: LogLine.Kind) = when (k) {
 @Composable
 private fun SubPage(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val c = Lg.c
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 8.dp)) {
+        Row(Modifier.padding(top = 8.dp, bottom = 8.dp).fillMaxWidth().glass(c, RoundedCornerShape(18.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBtn(LgIcons.Back, "Geri", onBack)
-            Spacer(Modifier.width(10.dp))
-            Text(title, style = LgType.window.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink, modifier = Modifier.weight(1f))
+            Text(title, style = LgType.heading.copy(fontSize = 16.sp, lineHeight = 20.sp), color = c.ink, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 10.dp))
             action?.invoke()
         }
         content()
@@ -454,46 +451,46 @@ private fun SetRow(title: String, desc: String, on: Boolean, first: Boolean = fa
     }
 }
 
-/** Günlük: türüne göre süzülen, güne göre ayrılmış kayıtlar. */
+/** Günlük: türüne göre süzülen, güne göre ayrılmış sıkışık kayıt listesi. */
 @Composable
 fun LogScreen(onBack: () -> Unit) {
     val c = Lg.c
     var filter by rememberSaveable { mutableStateOf("") } // "" = tümü, yoksa tür adı
     SubPage("Günlük", onBack, action = {
-        Text("Temizle", style = LgType.section, color = c.brandText,
-            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { Entry.clear() }.padding(horizontal = 12.dp, vertical = 8.dp))
+        Text("Temizle", style = LgType.caption, color = c.brandText,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { Entry.clear() }.padding(horizontal = 12.dp, vertical = 9.dp))
     }) {
-        // Süzgeç ve sayılar tek satırda
-        Row(Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(13.dp)).background(c.glassFillStrong).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf(Triple("", "Tümü", null), Triple("OK", "Başarılı", c.success), Triple("WARN", "Uyarı", c.warning), Triple("ERROR", "Hata", c.danger)).forEach { (key, label, dot) ->
-                val on = filter == key
-                val n = if (key.isEmpty()) Entry.log.size else Entry.log.count { it.kind.name == key }
-                Row(Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) Color.White else Color.Transparent).clickable { filter = key }
-                    .padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (dot != null) { Dot(dot, 6); Spacer(Modifier.width(5.dp)) }
-                    Text(label, style = LgType.caption, color = if (on) c.ink else c.inkMuted, maxLines = 1)
-                    Text(" $n", style = LgType.numSm.copy(fontSize = 11.sp), color = c.inkFaint, maxLines = 1)
+        Column(Modifier.weight(1f).fillMaxWidth().glass(c, RoundedCornerShape(18.dp)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+            // Süzgeç ve sayılar tek satırda
+            Row(Modifier.clip(RoundedCornerShape(11.dp)).background(c.glassFillStrong).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                listOf(Triple("", "Tümü", null), Triple("OK", "Başarılı", c.success), Triple("WARN", "Uyarı", c.warning), Triple("ERROR", "Hata", c.danger)).forEach { (key, label, dot) ->
+                    val on = filter == key
+                    val n = if (key.isEmpty()) Entry.log.size else Entry.log.count { it.kind.name == key }
+                    Row(Modifier.clip(RoundedCornerShape(9.dp)).background(if (on) Color.White else Color.Transparent).clickable { filter = key }
+                        .padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (dot != null) { Dot(dot, 5); Spacer(Modifier.width(4.dp)) }
+                        Text(label, style = LgType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp), color = if (on) c.ink else c.inkMuted, maxLines = 1)
+                        Text(" $n", style = LgType.numSm.copy(fontSize = 10.sp, lineHeight = 14.sp), color = c.inkFaint, maxLines = 1)
+                    }
                 }
             }
-        }
-        val today = Entry.today()
-        val list = Entry.log.filter { filter.isEmpty() || it.kind.name == filter }
-        Column(Modifier.weight(1f).fillMaxWidth().glass(c, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
-            if (list.isEmpty()) Text(if (Entry.log.isEmpty()) "Henüz kayıt yok. Girişler burada görünecek." else "Bu türde kayıt yok.",
-                style = LgType.bodySm, color = c.inkFaint, modifier = Modifier.padding(vertical = 14.dp))
-            var day: String? = null
-            list.forEach { l ->
-                if (l.day != day) {
-                    day = l.day
-                    Text(if (l.day.isBlank() || l.day == today) "Bugün" else l.day, style = LgType.caption.copy(fontSize = 11.sp), color = c.inkFaint,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
-                } else Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
-                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-                    Text(l.time, style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = 1.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.padding(top = 6.dp)) { Dot(kindColor(l.kind), 6) }
-                    Spacer(Modifier.width(8.dp))
-                    Text(l.text, style = LgType.bodySm.copy(fontSize = 13.sp, lineHeight = 18.sp), color = if (l.kind == LogLine.Kind.ERROR) c.dangerText else c.ink, modifier = Modifier.weight(1f))
+            val today = Entry.today()
+            val list = Entry.log.filter { filter.isEmpty() || it.kind.name == filter }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                if (list.isEmpty()) Text(if (Entry.log.isEmpty()) "Henüz kayıt yok. Girişler burada görünecek." else "Bu türde kayıt yok.",
+                    style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint, modifier = Modifier.padding(vertical = 10.dp))
+                var day: String? = null
+                list.forEach { l ->
+                    if (l.day != day) {
+                        day = l.day
+                        Text(if (l.day.isBlank() || l.day == today) "Bugün" else l.day, style = LgType.caption.copy(fontSize = 10.sp, lineHeight = 12.sp), color = c.inkFaint,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 1.dp))
+                    }
+                    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+                        Text(l.time, style = LgType.numSm.copy(fontSize = 11.sp, lineHeight = 16.sp), color = c.inkFaint)
+                        Box(Modifier.padding(start = 7.dp, end = 7.dp, top = 5.dp)) { Dot(kindColor(l.kind), 5) }
+                        Text(l.text, style = LgType.bodySm.copy(fontSize = 12.sp, lineHeight = 16.sp), color = if (l.kind == LogLine.Kind.ERROR) c.dangerText else c.ink, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
