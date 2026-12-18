@@ -1,1 +1,2 @@
-- Genel kontrol: laptoptan okuma sırasında bağlantı ve bellek temizliği iyileştirildi (uzun süre çalışırken birikme olmasın)
+- YTBS kullanıcıları: Ayarlar'da kullanıcı adı ve şifreler kaydedilir (yalnızca bu cihazda, şifreli)
+- YTBS giriş sayfası açılınca üstte "Giriş" şeridi çıkar; bir isme dokununca kullanıcı adı ve şifre doldurulur, doğrulama kodu ve Giriş elle

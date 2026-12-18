@@ -174,4 +174,12 @@ class YtbsBotTest {
         assertTrue(V.hourly("01:00")); assertTrue(V.hourly("24:00"))
         assertFalse(V.hourly("00:45")); assertFalse(V.hourly("13:15"))
     }
+
+    @Test fun kullanicilarKodlanir() {
+        val A = com.lexi.ytbsbot.data.Accounts
+        val list = listOf(com.lexi.ytbsbot.data.Account("Yusuf", "kullanici1", "a\tb c\"ç!"), com.lexi.ytbsbot.data.Account("İkinci", "k2", ""))
+        assertEquals(list, A.decode(A.encode(list)))
+        assertTrue(A.decode("").isEmpty()); assertTrue(A.decode("bozuk satır").isEmpty())
+        assertFalse(A.encode(list).contains("kullanici1")) // dosyada düz yazı olarak görünmez (ayrıca şifrelenir)
+    }
 }

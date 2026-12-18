@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -67,6 +68,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import com.lexi.ytbsbot.BuildConfig
 import com.lexi.ytbsbot.data.Settings
+import com.lexi.ytbsbot.data.Account
+import com.lexi.ytbsbot.data.Accounts
 import com.lexi.ytbsbot.update.UpdateState
 import com.lexi.ytbsbot.update.Updater
 
@@ -340,6 +343,9 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
             Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xFFB9C1D2)))
         }
 
+        // Giriş sayfası açıkken: kayıtlı kullanıcılar; dokununca kullanıcı adı ve şifre doldurulur
+        if (YtbsPage.atLogin) LoginStrip(onSettings)
+
         // Canlı YTBS sayfası: panelle aynı kenar boşluğunda, yuvarlak köşeli kart
         val card = RoundedCornerShape(18.dp)
         Box(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
@@ -351,6 +357,61 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
             )
         }
     }
+}
+
+/** Giriş şeridi: YTBS giriş sayfası açıkken görünür. Kullanıcıya dokununca kutular doldurulur; doğrulama kodu ve Giriş elle. */
+@Composable
+private fun LoginStrip(onSettings: () -> Unit) {
+    val c = Lg.c
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val accounts = remember { Accounts.load(ctx) }
+    var filled by remember { mutableStateOf<Int?>(null) }
+    Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp).fillMaxWidth().glass(c, RoundedCornerShape(14.dp)).padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(LgIcons.User, null, tint = c.inkMuted, modifier = Modifier.size(16.dp))
+        Text("Giriş", style = LgType.caption, color = c.inkMuted, modifier = Modifier.padding(start = 6.dp, end = 8.dp))
+        if (accounts.isEmpty()) Text("Kayıtlı kullanıcı yok. Eklemek için dokun.", style = LgType.bodySm.copy(fontSize = 12.sp), color = c.brandText,
+            modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onSettings).padding(vertical = 9.dp))
+        else Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            accounts.forEachIndexed { i, a ->
+                val on = filled == i
+                Text(a.name, style = LgType.section.copy(fontSize = 13.sp), color = if (on) Color.White else c.brandText, maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) c.brand else c.brand.copy(alpha = 0.08f)).clickable {
+                        scope.launch {
+                            val why = runCatching { YtbsPage.fillLogin(a.user, a.pass) }.getOrElse { it.message ?: "sayfa hazır değil" }
+                            filled = if (why == null) i else null
+                            if (why == null) Entry.note("Giriş bilgileri dolduruldu: ${a.name}. Doğrulama kodunu girip Giriş'e bas.", LogLine.Kind.OK)
+                            else Entry.note("Giriş bilgileri doldurulamadı: $why", LogLine.Kind.WARN)
+                        }
+                    }.padding(horizontal = 12.dp, vertical = 9.dp))
+            }
+        }
+    }
+}
+
+/** Yazı kutusu (ad, kullanıcı adı, şifre): içinde küçük etiket. Şifre gizli yazılır. */
+@Composable
+private fun TextBox(label: String, value: String, hint: String, modifier: Modifier, password: Boolean = false, onChange: (String) -> Unit) {
+    val c = Lg.c
+    val shape = RoundedCornerShape(12.dp)
+    androidx.compose.foundation.text.BasicTextField(
+        value, { onChange(it.replace("\n", "")) }, singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, autoCorrectEnabled = false),
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        textStyle = LgType.bodySm.copy(fontSize = 15.sp, lineHeight = 18.sp, color = c.ink),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(c.brand),
+        modifier = modifier.height(44.dp).clip(shape).background(Color.White.copy(alpha = 0.85f)).border(1.dp, Color(0xFF0E1A33).copy(alpha = 0.12f), shape),
+        decorationBox = { inner ->
+            Column(Modifier.fillMaxSize().padding(start = 9.dp, end = 8.dp), verticalArrangement = Arrangement.Center) {
+                Text(label, style = LgType.caption.copy(fontSize = 10.sp, lineHeight = 12.sp), color = c.inkMuted, maxLines = 1)
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(hint, style = LgType.bodySm.copy(fontSize = 15.sp, lineHeight = 18.sp), color = c.inkFaint.copy(alpha = 0.6f), maxLines = 1, softWrap = false)
+                    inner()
+                }
+            }
+        },
+    )
 }
 
 /** Değer kutusu: içinde küçük etiket ve okuma güveni noktası, altında sayı. Okunan değer buraya gelir, elle de yazılabilir. */
@@ -548,6 +609,63 @@ fun SettingsScreen(onBack: () -> Unit) {
         }
     }
 
+    // Kayıtlı YTBS kullanıcıları ve düzenleme formu
+    var accounts by remember { mutableStateOf(Accounts.load(ctx)) }
+    var editing by remember { mutableStateOf<Int?>(null) } // -1: yeni kullanıcı
+    var form by remember { mutableStateOf(Account("", "", "")) }
+    var show by remember { mutableStateOf(false) }
+    fun store(list: List<Account>) {
+        if (Accounts.save(ctx, list)) { accounts = list; editing = null }
+        else Toast.makeText(ctx, "Kaydedilemedi", Toast.LENGTH_SHORT).show()
+    }
+    val users: @Composable () -> Unit = {
+        Group("YTBS kullanıcıları · giriş sayfasında tek dokunuşla doldurulur") {
+            accounts.forEachIndexed { i, a ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                Row(Modifier.fillMaxWidth().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
+                    editing = i; form = a; show = false
+                }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(a.name, style = LgType.section, color = if (editing == i) c.brandText else c.ink, maxLines = 1)
+                        Text("${a.user} · ••••••", style = LgType.bodySm.copy(fontSize = 12.sp, lineHeight = 16.sp), color = c.inkFaint, maxLines = 1)
+                    }
+                    androidx.compose.material3.Icon(LgIcons.Edit, "Düzenle", tint = c.inkMuted, modifier = Modifier.size(16.dp))
+                }
+            }
+            if (accounts.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+            val e = editing
+            if (e == null) Row(Modifier.fillMaxWidth().clickable { editing = -1; form = Account("", "", ""); show = false }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(LgIcons.Plus, null, tint = c.brandText, modifier = Modifier.size(16.dp))
+                Text("Kullanıcı ekle", style = LgType.section, color = c.brandText, modifier = Modifier.padding(start = 8.dp))
+            } else Column(Modifier.padding(top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (e == -1) "Yeni kullanıcı" else "Düzenle: ${accounts.getOrNull(e)?.name ?: ""}", style = LgType.caption, color = c.inkMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextBox("Ad (şeritte görünür)", form.name, "Yusuf", Modifier.weight(1f)) { form = form.copy(name = it) }
+                    TextBox("Kullanıcı adı", form.user, "YTBS kullanıcı adı", Modifier.weight(1.2f)) { form = form.copy(user = it.trim()) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextBox("Şifre", form.pass, "YTBS şifresi", Modifier.weight(1f), password = !show) { form = form.copy(pass = it) }
+                    Text(if (show) "Gizle" else "Göster", style = LgType.section, color = c.brandText,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { show = !show }.padding(horizontal = 10.dp, vertical = 12.dp))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val ok = form.name.isNotBlank() && form.user.isNotBlank() && form.pass.isNotEmpty()
+                    Text("Kaydet", style = LgType.section, color = Color.White, modifier = Modifier.alpha(if (ok) 1f else 0.4f).clip(RoundedCornerShape(12.dp)).background(c.brand)
+                        .clickable(enabled = ok) {
+                            val a = form.copy(name = form.name.trim())
+                            store(if (e == -1) accounts + a else accounts.mapIndexed { i, x -> if (i == e) a else x })
+                        }.padding(horizontal = 16.dp, vertical = 10.dp))
+                    Text("Vazgeç", style = LgType.section, color = c.inkMuted, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { editing = null }.padding(horizontal = 12.dp, vertical = 10.dp))
+                    Spacer(Modifier.weight(1f))
+                    if (e != -1) Text("Sil", style = LgType.section, color = c.dangerText, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.08f))
+                        .clickable { store(accounts.filterIndexed { i, _ -> i != e }) }.padding(horizontal = 14.dp, vertical = 10.dp))
+                }
+            }
+        }
+        Text("Şifreler yalnızca bu cihazda, şifreli saklanır.", style = LgType.caption.copy(fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
+            color = c.inkFaint, modifier = Modifier.padding(start = 14.dp, top = 6.dp))
+    }
+
     val scope = rememberCoroutineScope()
     var link by remember { mutableStateOf("") }      // bağlantı denemesinin sonucu
     var linkOk by remember { mutableStateOf(false) }
@@ -591,6 +709,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     ValueField("Yağ sıcaklığı °C", s.yag, "girilmedi", false, null, Modifier.weight(1f)) { set(s.copy(yag = it.trim())) }
                 }
             }
+            users()
             general(Modifier); permissions(Modifier)
             Text("Açık bir izni kapatmak için Android'in ayar sayfası açılır.", style = LgType.caption.copy(fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
                 color = c.inkFaint, modifier = Modifier.padding(start = 14.dp, top = 6.dp))

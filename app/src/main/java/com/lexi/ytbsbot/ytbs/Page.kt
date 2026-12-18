@@ -1,6 +1,8 @@
 package com.lexi.ytbsbot.ytbs
 
 import android.annotation.SuppressLint
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Context
 import android.os.SystemClock
 import android.view.KeyCharacterMap
@@ -32,6 +34,8 @@ object Page {
     private var web: QuietWebView? = null
     private var helpers = ""
     @Volatile var loading = false; private set
+    /** Açık sayfa giriş sayfası mı (şifre kutusu var)? Ana ekrandaki "Giriş" şeridi buna göre görünür. */
+    var atLogin by androidx.compose.runtime.mutableStateOf(false); private set
 
     fun view(ctx: Context): WebView = web ?: QuietWebView(ctx.applicationContext).also { w ->
         helpers = ctx.assets.open("ytbs.js").bufferedReader().readText()
@@ -54,6 +58,7 @@ object Page {
             override fun onPageFinished(view: WebView, url: String?) {
                 loading = false
                 CookieManager.getInstance().flush() // oturum çerezi kalıcı olsun
+                view.evaluateJavascript("!!document.querySelector('input[type=password]')") { atLogin = it == "true" }
                 if (url?.contains("YTBSAnaSayfa", true) == true) view.postDelayed({ probe(view) }, 8000) // tablo sayfadan sonra gelebilir
             }
         }
@@ -124,6 +129,12 @@ object Page {
 
     /** Şu an ana sayfada mıyız? Oturum düşünce site giriş sayfasına yönlendirir (PC botundaki ölçüt). */
     suspend fun atHome(): Boolean = js("durum()").optString("url").substringBefore('?').substringBefore(';').endsWith("/ytbs/YTBSAnaSayfa.jsf", ignoreCase = true)
+
+    /** Giriş sayfasındaki kullanıcı adı ve şifre kutularını doldurur. Olmadıysa sebebi, olduysa null. */
+    suspend fun fillLogin(user: String, pass: String): String? {
+        val r = js("girisDoldur(${JSONObject.quote(user)}, ${JSONObject.quote(pass)})")
+        return if (r.optBoolean("ok")) null else r.optString("neden").ifBlank { "giriş kutuları doldurulamadı" }
+    }
 
     /** Bekleyen ajax istekleri bitene kadar bekler. */
     suspend fun ajaxIdle(timeoutMs: Long = 8000): Boolean {

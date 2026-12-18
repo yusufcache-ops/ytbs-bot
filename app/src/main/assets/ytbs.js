@@ -46,6 +46,26 @@ window.YB = (function () {
         kutular: k.map(function (e) { return { deger: e.value || '', kilitli: !!(e.readOnly || e.disabled) }; })
       });
     },
+    // Giriş sayfası: kullanıcı adı ve şifre kutularını doldurur (doğrulama kodu ve Giriş düğmesi kullanıcıya kalır).
+    // Kullanıcı adı kutusu: şifre kutusundan önceki, görünen son yazı kutusu.
+    girisDoldur: function (kullanici, sifre) {
+      var sf = document.querySelector('input[type=password]');
+      if (!sf) return JSON.stringify({ ok: false, neden: 'şifre kutusu bulunamadı' });
+      var hepsi = Array.prototype.slice.call(document.querySelectorAll('input'));
+      var ad = null;
+      for (var j = hepsi.indexOf(sf) - 1; j >= 0; j--) {
+        var e = hepsi[j], t = (e.getAttribute('type') || 'text').toLowerCase();
+        if ((t === 'text' || t === 'email' || t === 'tel') && e.offsetParent !== null && !e.readOnly && !e.disabled) { ad = e; break; }
+      }
+      if (!ad) return JSON.stringify({ ok: false, neden: 'kullanıcı adı kutusu bulunamadı' });
+      var yaz = function (e, v) {
+        var d = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+        if (d && d.set) d.set.call(e, v); else e.value = v;
+        ['input', 'change'].forEach(function (n) { e.dispatchEvent(new Event(n, { bubbles: true })); });
+      };
+      yaz(ad, kullanici); yaz(sf, sifre);
+      return JSON.stringify({ ok: ad.value === kullanici && sf.value === sifre });
+    },
     // Kutuyu odaklar ve içeriğini seçer; ardından uygulama gerçek tuş basışı gönderir
     odakla: function (i) {
       var e = kutular()[i]; if (!e) return JSON.stringify({ ok: false });
