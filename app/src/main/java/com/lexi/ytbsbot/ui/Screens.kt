@@ -16,6 +16,9 @@ import com.lexi.ytbsbot.ytbs.LogLine
 import com.lexi.ytbsbot.ytbs.Page as YtbsPage
 import com.lexi.ytbsbot.ytbs.Reading
 import com.lexi.ytbsbot.ytbs.Values
+import com.lexi.ytbsbot.ytbs.Sheet
+import com.lexi.ytbsbot.ytbs.SheetRow
+import com.lexi.ytbsbot.ytbs.Sheets
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -199,7 +202,7 @@ private fun IconBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 
 /** Ana ekran: üstte test şeridi ve bot paneli, altta canlı YTBS sayfası. */
 @Composable
-fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
+fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit, onValues: () -> Unit = {}) {
     val c = Lg.c
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -260,6 +263,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit) {
                     if (Auto.running) { pushStyle(androidx.compose.ui.text.SpanStyle(color = c.identityText)); append(" · $kalan"); pop() }
                     else if (wide) { pushStyle(androidx.compose.ui.text.SpanStyle(color = c.inkFaint)); append(" · beklemede"); pop() }
                 }, style = LgType.version, color = c.ink, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 2.dp))
+                IconBtn(LgIcons.Chart, "Değerler", onValues)
                 IconBtn(LgIcons.ListIcon, "Günlük", onLog)
                 IconBtn(LgIcons.Settings, "Ayarlar", onSettings)
                 StartStop(Auto.running, label = wide) { startStop() }
@@ -744,5 +748,132 @@ private fun UpdateSection() {
         Text(if (update) "Güncelle" else "Denetle", style = LgType.section, color = if (update) Color.White else c.brandText,
             modifier = Modifier.alpha(if (busy) 0.5f else 1f).clip(RoundedCornerShape(12.dp)).background(if (update) c.brand else c.brand.copy(alpha = 0.08f))
                 .clickable(enabled = !busy) { if (update) startUpdate(ctx) else Updater.check(force = true) }.padding(horizontal = 14.dp, vertical = 9.dp))
+    }
+}
+
+
+/**
+ * Değerler: günlük değer kağıdı. Bot saat başı girişlerini buraya yazar; satıra dokunarak düzeltilir,
+ * sıcaklık eklenir. Hava ve vardiya isimleri elle. Kağıtlar yalnızca bu cihazda saklanır.
+ */
+@Composable
+fun ValuesScreen(onBack: () -> Unit) {
+    val c = Lg.c
+    val today = java.time.LocalDate.now()
+    var day by rememberSaveable { mutableStateOf(Sheets.place(java.time.LocalDateTime.now()).first.toString()) }
+    val d = java.time.LocalDate.parse(day)
+    val v = Sheets.version
+    var sheet by remember(day, v) { mutableStateOf(Sheets.load(d)) }
+    var open by remember(day) { mutableStateOf<String?>(null) }
+    var draft by remember { mutableStateOf(SheetRow()) }
+    fun keep(n: Sheet) { sheet = n; Sheets.save(n) }
+    val ctx = LocalContext.current
+    // Bugünün ya da dünün kağıdı açılınca Nizip sıcaklığını ve havasını tamamla (elle girilenlere dokunmaz)
+    LaunchedEffect(day) { if (!d.isBefore(today.minusDays(1))) runCatching { Sheets.fillWeather(d) } }
+    fun share() {
+        runCatching {
+            val dir = java.io.File(ctx.cacheDir, "kagit").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+            val f = java.io.File(dir, "Değer Kağıdı ${d.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))}.xlsx")
+            ctx.assets.open("deger-sablonu.xlsx").use { t -> f.outputStream().use { o -> com.lexi.ytbsbot.ytbs.SheetExcel.write(t, sheet, o) } }
+            val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".paylas", f)
+            val send = Intent(Intent.ACTION_SEND).setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, f.nameWithoutExtension).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            ctx.startActivity(Intent.createChooser(send, "Değer kağıdını paylaş").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { Toast.makeText(ctx, "Excel hazırlanamadı: ${it.message}", Toast.LENGTH_LONG).show() }
+    }
+    val blue = Color(0xFF0076BE); val dark = Color(0xFF006999); val light = Color(0xFFE6F1F9); val alt = Color(0xFFF5F9FC)
+    val w = listOf(0.95f, 0.7f, 1.1f, 0.8f, 0.9f, 0.7f, 1f)
+    @Composable fun androidx.compose.foundation.layout.RowScope.cell(t: String, i: Int, color: Color = c.ink, bold: Boolean = false, bg: Color = Color.Transparent, size: Int = 11) =
+        Text(t, Modifier.weight(w[i]).background(bg).padding(vertical = 5.dp), style = LgType.numSm.copy(fontSize = size.sp, lineHeight = 14.sp,
+            fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Medium else androidx.compose.ui.text.font.FontWeight.Normal),
+            color = color, textAlign = TextAlign.Center, maxLines = 1)
+    val gun = d.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy · EEEE", java.util.Locale.forLanguageTag("tr")))
+
+    SubPage("Değerler", onBack, action = {
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(c.brand).clickable { share() }.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(LgIcons.Share, null, tint = Color.White, modifier = Modifier.size(15.dp))
+            Text("Excel", style = LgType.section, color = Color.White, modifier = Modifier.padding(start = 6.dp))
+        }
+    }) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Gün ve hava
+            Column(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(18.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.brand.copy(alpha = 0.08f)).clickable { day = d.minusDays(1).toString() },
+                        contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(LgIcons.Back, "Önceki gün", tint = c.brandText, modifier = Modifier.size(16.dp)) }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(gun.replaceFirstChar { it.uppercase() }.let { x -> x.substringBefore("· ") + "· " + x.substringAfter("· ").replaceFirstChar { it.uppercase() } },
+                            style = LgType.section, color = c.ink, maxLines = 1)
+                        Text("${sheet.filled} / 24 saat dolu", style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint)
+                    }
+                    val canNext = d.isBefore(today)
+                    Box(Modifier.size(36.dp).alpha(if (canNext) 1f else 0.35f).clip(RoundedCornerShape(10.dp)).background(c.brand.copy(alpha = 0.08f))
+                        .clickable(enabled = canNext) { day = d.plusDays(1).toString() }, contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(LgIcons.ChevronRight, "Sonraki gün", tint = c.brandText, modifier = Modifier.size(16.dp))
+                    }
+                }
+                TextBox("Hava", sheet.hava, "AÇIK, PARÇALI BULUTLU…", Modifier.fillMaxWidth()) { keep(sheet.copy(hava = it.uppercase(java.util.Locale.forLanguageTag("tr")))) }
+            }
+
+            // Kağıt
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).border(1.dp, Color(0x1F0E1A33), RoundedCornerShape(14.dp))) {
+                Text("NİZİP OSB MOBİL TM · SAATLİK YÜK VE GERİLİM DEĞERLERİ", Modifier.fillMaxWidth().background(blue).padding(vertical = 6.dp),
+                    style = LgType.caption.copy(fontSize = 10.sp), color = Color.White, textAlign = TextAlign.Center, maxLines = 1)
+                Row(Modifier.background(dark)) { listOf("SAAT", "°C", "YG kV", "MW", "KADEME", "YAĞ", "OG kV").forEachIndexed { i, t -> cell(t, i, Color.White, true, size = 9) } }
+                Sheet.HOURS.forEachIndexed { k, h ->
+                    val x = sheet.row(h)
+                    val on = open == h
+                    Row(Modifier.background(if (on) c.brand.copy(alpha = 0.10f) else if (k % 2 == 1) alt else Color.White)
+                        .clickable { if (on) open = null else { open = h; draft = x } }) {
+                        cell(h, 0, dark, true, light)
+                        listOf(x.sic, x.yg, x.mw, x.kademe, x.yag, x.og).forEachIndexed { i, t -> cell(t.ifEmpty { "·" }, i + 1, if (t.isEmpty()) Color(0xFFB9C1D2) else c.ink) }
+                    }
+                    if (on) Column(Modifier.fillMaxWidth().background(c.brand.copy(alpha = 0.05f)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ValueField("YG kV", draft.yg, "", false, null, Modifier.weight(1f)) { draft = draft.copy(yg = it) }
+                            ValueField("MW", draft.mw, "", false, null, Modifier.weight(1f)) { draft = draft.copy(mw = it) }
+                            ValueField("OG kV", draft.og, "", false, null, Modifier.weight(1f)) { draft = draft.copy(og = it) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ValueField("Kademe", draft.kademe, "", false, null, Modifier.weight(1f)) { draft = draft.copy(kademe = it) }
+                            ValueField("Yağ °C", draft.yag, "", false, null, Modifier.weight(1f)) { draft = draft.copy(yag = it) }
+                            ValueField("Sıcaklık °C", draft.sic, "", false, null, Modifier.weight(1f)) { draft = draft.copy(sic = it) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("$h kaydet", style = LgType.section, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.brand)
+                                .clickable {
+                                    fun n(t: String) = (Values.normalize(t) ?: t.trim())
+                                    keep(sheet.copy(rows = sheet.rows + (h to SheetRow(n(draft.yg), n(draft.mw), n(draft.kademe), n(draft.yag), n(draft.og), n(draft.sic)))))
+                                    open = null
+                                }.padding(horizontal = 14.dp, vertical = 9.dp))
+                            Text("Vazgeç", style = LgType.section, color = c.inkMuted, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { open = null }.padding(horizontal = 10.dp, vertical = 9.dp))
+                        }
+                    }
+                }
+                // Özet
+                val rows = Sheet.HOURS.map { sheet.row(it) }
+                val cols = listOf(Sheets.stats(rows.map { it.sic }, 0), Sheets.stats(rows.map { it.yg }, 2), Sheets.stats(rows.map { it.mw }, 1),
+                    Sheets.stats(rows.map { it.kademe }, 0), Sheets.stats(rows.map { it.yag }, 0), Sheets.stats(rows.map { it.og }, 2))
+                listOf("EN YÜKSEK", "EN DÜŞÜK", "ORTALAMA").forEachIndexed { r, a ->
+                    Row(Modifier.background(light)) {
+                        cell(a, 0, dark, true, size = 8)
+                        cols.forEachIndexed { i, t -> val x = listOf(t.first, t.second, t.third)[r]; cell(if (r == 2 && i == 3) "—" else x.ifEmpty { "—" }, i + 1, dark) }
+                    }
+                }
+            }
+            Text("Bot saat başı girişlerini ve Nizip'in sıcaklığını buraya kendisi yazar. Satıra dokunarak düzeltebilirsin. Hava verisi: Open-Meteo.",
+                style = LgType.caption.copy(fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = c.inkFaint, modifier = Modifier.padding(horizontal = 6.dp))
+
+            // Vardiya teslim
+            Column(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(18.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Vardiya teslim", style = LgType.caption, color = c.inkMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("00–08", "08–16", "16–24").forEachIndexed { i, a ->
+                        TextBox(a, sheet.names[i], "ad soyad", Modifier.weight(1f)) { t -> keep(sheet.copy(names = sheet.names.toMutableList().also { it[i] = t })) }
+                    }
+                }
+            }
+        }
     }
 }

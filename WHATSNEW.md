@@ -1,2 +1,4 @@
-- YTBS kullanıcıları: Ayarlar'da kullanıcı adı ve şifreler kaydedilir (yalnızca bu cihazda, şifreli)
-- YTBS giriş sayfası açılınca üstte "Giriş" şeridi çıkar; bir isme dokununca kullanıcı adı ve şifre doldurulur, doğrulama kodu ve Giriş elle
+- Yeni bölüm: Değerler (ana ekranda grafik simgesi). Günlük değer kağıdı; bot saat başı girişlerini buraya kendisi yazar
+- Nizip'in saatlik sıcaklığı ve hava durumu internetten otomatik eklenir (elle girilene dokunulmaz)
+- Satıra dokunarak değerler düzeltilebilir; hava ve vardiya isimleri girilebilir
+- "Excel" düğmesi kağıdı Bara'daki değer kağıdı şablonuyla Excel olarak paylaşır

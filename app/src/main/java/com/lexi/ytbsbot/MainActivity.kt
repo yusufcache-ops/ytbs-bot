@@ -16,6 +16,7 @@ import com.lexi.ytbsbot.ui.Backdrop
 import com.lexi.ytbsbot.ui.LogScreen
 import com.lexi.ytbsbot.ui.SettingsScreen
 import com.lexi.ytbsbot.ui.BotScreen
+import com.lexi.ytbsbot.ui.ValuesScreen
 import com.lexi.ytbsbot.ui.UpdatePrompt
 import com.lexi.ytbsbot.ui.softSwap
 import com.lexi.ytbsbot.update.Updater
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT), SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         com.lexi.ytbsbot.ytbs.Entry.init(applicationContext)
+        com.lexi.ytbsbot.ytbs.Sheets.init(filesDir)
         setContent {
             AppTheme {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -38,7 +40,8 @@ class MainActivity : ComponentActivity() {
                         when (t) {
                             1 -> SettingsScreen { tab = 0 }
                             2 -> LogScreen { tab = 0 }
-                            else -> BotScreen(onSettings = { tab = 1 }, onLog = { tab = 2 })
+                            3 -> ValuesScreen { tab = 0 }
+                            else -> BotScreen(onSettings = { tab = 1 }, onLog = { tab = 2 }, onValues = { tab = 3 })
                         }
                     }
                     UpdatePrompt()

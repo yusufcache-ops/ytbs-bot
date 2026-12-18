@@ -182,4 +182,41 @@ class YtbsBotTest {
         assertTrue(A.decode("").isEmpty()); assertTrue(A.decode("bozuk satır").isEmpty())
         assertFalse(A.encode(list).contains("kullanici1")) // dosyada düz yazı olarak görünmez (ayrıca şifrelenir)
     }
+
+    @Test fun degerKagidi() {
+        val S = com.lexi.ytbsbot.ytbs.Sheets
+        val t = java.time.LocalDateTime.of(2026, 12, 19, 0, 0, 5)
+        assertEquals(java.time.LocalDate.of(2026, 12, 18) to "24:00", S.place(t))
+        assertEquals(java.time.LocalDate.of(2026, 12, 19) to "13:00", S.place(t.withHour(13)))
+        val sh = com.lexi.ytbsbot.ytbs.Sheet(java.time.LocalDate.of(2026, 12, 19),
+            mapOf("01:00" to com.lexi.ytbsbot.ytbs.SheetRow("159,27", "8,2", "20", "32", "32,18", "6")), "AÇIK", listOf("Yusuf", "", "İhsan"))
+        assertEquals(sh, S.decode(sh.day, S.encode(sh)))
+        assertEquals(Triple("160,11", "157,96", "159,04"), S.stats(listOf("160,11", "", "157,96"), 2))
+        assertEquals(Triple("", "", ""), S.stats(listOf("", ""), 1))
+    }
+
+    @Test fun havaVeExcel() {
+        val now = java.time.LocalDateTime.of(2026, 12, 19, 1, 30)
+        val json = """{"hourly":{"time":["2026-12-18T23:00","2026-12-19T00:00","2026-12-19T01:00","2026-12-19T02:00"],
+            "temperature_2m":[5.4,4.6,3.5,3.0],"weather_code":[0,2,61,3]}}"""
+        val w = com.lexi.ytbsbot.ytbs.Weather.parse(json, now)
+        val d18 = java.time.LocalDate.of(2026, 12, 18); val d19 = java.time.LocalDate.of(2026, 12, 19)
+        assertEquals(5 to "AÇIK", w[d18 to "23:00"]); assertEquals(5 to "PARÇALI BULUTLU", w[d18 to "24:00"])
+        assertEquals(4 to "YAĞMURLU", w[d19 to "01:00"]); assertNull(w[d19 to "02:00"]) // henüz gelmemiş saat
+        val S = com.lexi.ytbsbot.ytbs.Sheets
+        val base = com.lexi.ytbsbot.ytbs.Sheet(d18, mapOf("23:00" to com.lexi.ytbsbot.ytbs.SheetRow(sic = "7")), "")
+        val n = S.applyWeather(base, w)
+        assertEquals("7", n.row("23:00").sic); assertEquals("5", n.row("24:00").sic); assertEquals("PARÇALI BULUTLU", n.hava)
+        assertEquals("ELLE", S.applyWeather(base.copy(hava = "ELLE"), w).hava) // elle yazılan hava kalır
+
+        val tpl = java.io.File("src/main/assets/deger-sablonu.xlsx")
+        val sh = base.copy(day = d19, rows = mapOf("01:00" to com.lexi.ytbsbot.ytbs.SheetRow("159,27", "8,2", "20", "32", "32,18", "4")), hava = "AÇIK", names = listOf("Yusuf & Co", "", ""))
+        val out = com.lexi.ytbsbot.ytbs.SheetExcel.bytes(tpl.inputStream(), sh)
+        val xml = java.util.zip.ZipInputStream(out.inputStream()).use { z -> generateSequence { z.nextEntry }.first { it.name == "xl/worksheets/sheet1.xml" }; String(z.readBytes()) }
+        assertTrue(xml.contains("""<c r="G7" s="27" t="n"><v>159.27</v></c>"""))
+        assertTrue(xml.contains("""<c r="D7" s="26" t="n"><v>4</v></c>"""))
+        assertTrue(xml.contains("""<c r="J7" s="28" t="n"><v>0</v></c>"""))
+        assertTrue(xml.contains("<t>HAVA → AÇIK</t>")); assertTrue(xml.contains("<t>Yusuf &amp; Co</t>"))
+        assertTrue(xml.contains("""<c r="W2" s="10" t="n"><v>46375</v></c>""")) // 19.12.2026
+    }
 }
