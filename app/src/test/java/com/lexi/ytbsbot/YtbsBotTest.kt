@@ -219,4 +219,18 @@ class YtbsBotTest {
         assertTrue(xml.contains("<t>HAVA → AÇIK</t>")); assertTrue(xml.contains("<t>Yusuf &amp; Co</t>"))
         assertTrue(xml.contains("""<c r="W2" s="10" t="n"><v>46375</v></c>""")) // 19.12.2026
     }
+
+    @Test fun sitedenKagida() {
+        val S = com.lexi.ytbsbot.ytbs.Sheets
+        val base = com.lexi.ytbsbot.ytbs.Sheet(java.time.LocalDate.of(2026, 12, 18), mapOf("21:00" to com.lexi.ytbsbot.ytbs.SheetRow(yg = "160,00", sic = "6")))
+        val rows = listOf(
+            listOf("21:00", "158,92", "0,00", "-8,40", "0,00", "8,40", "", "20", "32", "8,40", "32,07"),
+            listOf("22:00", "158,23", "0,00", "-8,20", "0,00", "8,20", "", "", "", "8,20", "31,99"),
+            listOf("bozuk"))
+        val n = S.mergeSite(base, rows)
+        assertEquals("160,00", n.row("21:00").yg)  // kağıtta elle düzeltilen kalır
+        assertEquals("8,40", n.row("21:00").mw); assertEquals("20", n.row("21:00").kademe); assertEquals("6", n.row("21:00").sic)
+        assertEquals("", n.row("22:00").kademe)    // sitede boş: boş kalır
+        assertEquals("31,99", n.row("22:00").og)
+    }
 }

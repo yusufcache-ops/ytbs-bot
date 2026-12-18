@@ -1,4 +1,2 @@
-- Yeni bölüm: Değerler (ana ekranda grafik simgesi). Günlük değer kağıdı; bot saat başı girişlerini buraya kendisi yazar
-- Nizip'in saatlik sıcaklığı ve hava durumu internetten otomatik eklenir (elle girilene dokunulmaz)
-- Satıra dokunarak değerler düzeltilebilir; hava ve vardiya isimleri girilebilir
-- "Excel" düğmesi kağıdı Bara'daki değer kağıdı şablonuyla Excel olarak paylaşır
+- Değer kağıdı artık YTBS tablosundaki saat başı kayıtlarıyla da dolar (elle girilenler dahil); kağıtta düzelttiğin değere dokunulmaz
+- Hava ve sıcaklık her 20 dakikada bir Nizip için yenilenir; alınamazsa sebebi Değerler ekranında ve Günlük'te görünür

@@ -813,7 +813,7 @@ fun ValuesScreen(onBack: () -> Unit) {
                         androidx.compose.material3.Icon(LgIcons.ChevronRight, "Sonraki gün", tint = c.brandText, modifier = Modifier.size(16.dp))
                     }
                 }
-                TextBox("Hava", sheet.hava, "AÇIK, PARÇALI BULUTLU…", Modifier.fillMaxWidth()) { keep(sheet.copy(hava = it.uppercase(java.util.Locale.forLanguageTag("tr")))) }
+                TextBox("Hava · otomatik, istersen değiştir", sheet.hava, "otomatik doldurulur", Modifier.fillMaxWidth()) { keep(sheet.copy(hava = it.uppercase(java.util.Locale.forLanguageTag("tr")))) }
             }
 
             // Kağıt
@@ -862,7 +862,7 @@ fun ValuesScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            Text("Bot saat başı girişlerini ve Nizip'in sıcaklığını buraya kendisi yazar. Satıra dokunarak düzeltebilirsin. Hava verisi: Open-Meteo.",
+            Text(listOf("Saat başı değerleri YTBS tablosundan, sıcaklık ve hava Nizip için internetten kendiliğinden gelir. Satıra dokunarak düzeltebilirsin.", Sheets.weatherNote).filter { it.isNotBlank() }.joinToString(" "),
                 style = LgType.caption.copy(fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = c.inkFaint, modifier = Modifier.padding(horizontal = 6.dp))
 
             // Vardiya teslim

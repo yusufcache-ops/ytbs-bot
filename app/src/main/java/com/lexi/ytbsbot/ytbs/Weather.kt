@@ -40,11 +40,14 @@ object Weather {
         return out
     }
 
-    /** Son 24 saatin değerleri; alınamazsa null (giriş aksamaz). */
-    suspend fun fetch(): Map<Pair<LocalDate, String>, Pair<Int, String?>>? = withContext(Dispatchers.IO) {
+    /** Son 24 saatin değerleri; alınamazsa sebebiyle hata (giriş aksamaz). */
+    suspend fun fetch(): kotlin.Result<Map<Pair<LocalDate, String>, Pair<Int, String?>>> = withContext(Dispatchers.IO) {
         runCatching {
             val c = (URL(URL_).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 10000; setRequestProperty("User-Agent", "ytbs-bot") }
-            try { parse(c.inputStream.bufferedReader().readText(), LocalDateTime.now()) } finally { c.disconnect() }
-        }.getOrNull()
+            try {
+                if (c.responseCode != 200) error("HTTP ${c.responseCode}")
+                parse(c.inputStream.bufferedReader().readText(), LocalDateTime.now())
+            } finally { c.disconnect() }
+        }
     }
 }

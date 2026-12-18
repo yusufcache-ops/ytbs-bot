@@ -111,6 +111,24 @@ window.YB = (function () {
       }
       return JSON.stringify({ bulundu: false });
     },
+    // Tablodaki saat başı kayıtları ve sayfadaki tarih (değer kağıdını tamamlamak için)
+    tablo: function () {
+      var tarih = null, ins = document.querySelectorAll('input');
+      for (var j = 0; j < ins.length; j++) { var v = (ins[j].value || '').trim(); if (/^\d{2}\.\d{2}\.\d{4}$/.test(v)) { tarih = v; break; } }
+      var out = [], trs = document.querySelectorAll('tr');
+      for (var i = 0; i < trs.length; i++) {
+        var tr = trs[i]; if (tr.querySelector('input[type=text]')) continue;
+        var td = tr.querySelectorAll(':scope > td'); if (td.length < 11) continue;
+        var h = Array.prototype.map.call(td, function (x) { return (x.textContent || '').trim(); });
+        for (var k = 0; k < h.length; k++) {
+          var z = h[k]; if (!ZAMAN.test(z) || h.length <= k + 10) continue;
+          z = z.length == 4 ? '0' + z : z;
+          if (/:00$/.test(z)) out.push([z].concat(h.slice(k + 1, k + 11)));
+          break;
+        }
+      }
+      return JSON.stringify({ tarih: tarih, satirlar: out });
+    },
     // Açık hata penceresi / mesaj var mı (teşhis)
     mesajlar: function () {
       var d = Array.prototype.slice.call(document.querySelectorAll('.ui-dialog, .ui-messages, .ui-growl-message'))

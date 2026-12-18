@@ -68,11 +68,50 @@ object Sheets {
         return s.copy(rows = rows, hava = hava)
     }
 
-    /** Günün kağıdına hava bilgisini çekip yazar (internet yoksa bir şey yapmaz). */
-    suspend fun fillWeather(d: LocalDate) {
-        val w = Weather.fetch() ?: return
+    /** Son hava denemesinin durumu (Değerler ekranında görünür). */
+    var weatherNote by androidx.compose.runtime.mutableStateOf(""); private set
+    private var weatherAt = 0L
+    private var warnedAt = 0L
+
+    /** Günün kağıdına hava bilgisini çekip yazar. [force] değilse en çok 20 dakikada bir sorar. */
+    suspend fun fillWeather(d: LocalDate, force: Boolean = true) {
+        val now = System.currentTimeMillis()
+        if (!force && now - weatherAt < 20 * 60_000) return
+        weatherAt = now
+        Weather.fetch().onSuccess { w ->
+            val s = load(d)
+            val n = applyWeather(s, w)
+            if (n != s) save(n)
+            weatherNote = "Hava ve sıcaklık ${LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}'de alındı (Open-Meteo)."
+        }.onFailure { e ->
+            weatherNote = "Hava alınamadı: ${e.message ?: e.javaClass.simpleName}"
+            if (now - warnedAt > 60 * 60_000) { warnedAt = now; Entry.note("Hava ve sıcaklık alınamadı: ${e.message ?: e.javaClass.simpleName}", LogLine.Kind.WARN) }
+        }
+    }
+
+    /**
+     * YTBS tablosundaki saat başı kayıtlarıyla kağıdı tamamlar (PC botundaki gibi): yalnızca kağıtta boş olan alanlar
+     * doldurulur; elle düzeltilen değere ve sitede boş olan alana dokunulmaz. [rows]: saat + 10 kutu (0 YG, 4 MW, 6 kademe, 7 yağ, 9 OG).
+     */
+    fun mergeSite(s: Sheet, rows: List<List<String>>): Sheet {
+        var out = s.rows
+        for (r in rows) {
+            val h = r.firstOrNull() ?: continue
+            if (h !in Sheet.HOURS || r.size < 11) continue
+            fun v(i: Int) = r[i + 1].trim().takeIf { Values.number(it) != null } ?: ""
+            val x = s.row(h)
+            val n = x.copy(yg = x.yg.ifBlank { v(0) }, mw = x.mw.ifBlank { v(4) }, kademe = x.kademe.ifBlank { v(6) }, yag = x.yag.ifBlank { v(7) }, og = x.og.ifBlank { v(9) })
+            if (n != x) out = out + (h to n)
+        }
+        return s.copy(rows = out)
+    }
+
+    /** Sayfadaki tablo: "18.12.2026" tarihli günün kağıdını tamamlar. */
+    fun syncSite(date: String, rows: List<List<String>>) {
+        val d = runCatching { LocalDate.parse(date, java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrNull() ?: return
+        if (rows.isEmpty() || dir == null) return
         val s = load(d)
-        val n = applyWeather(s, w)
+        val n = mergeSite(s, rows)
         if (n != s) save(n)
     }
 

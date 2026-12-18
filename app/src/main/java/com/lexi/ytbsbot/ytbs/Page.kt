@@ -59,7 +59,10 @@ object Page {
                 loading = false
                 CookieManager.getInstance().flush() // oturum çerezi kalıcı olsun
                 view.evaluateJavascript("!!document.querySelector('input[type=password]')") { atLogin = it == "true" }
-                if (url?.contains("YTBSAnaSayfa", true) == true) view.postDelayed({ probe(view) }, 8000) // tablo sayfadan sonra gelebilir
+                if (url?.contains("YTBSAnaSayfa", true) == true) {
+                    view.postDelayed({ probe(view) }, 8000) // tablo sayfadan sonra gelebilir
+                    view.postDelayed({ syncSheet(view) }, 4000); view.postDelayed({ syncSheet(view) }, 12_000)
+                }
             }
         }
         // Sayfanın kendi JS hataları Günlük'e düşsün (boş sayfa teşhisi)
@@ -91,6 +94,19 @@ object Page {
             when {
                 !o.optBoolean("r") -> Entry.note("Giriş satırı yok · $size, kutu ${o.optInt("k")}, satır ${o.optInt("s")}, metin ${o.optInt("m")}, çerçeve: ${o.optString("f").ifBlank { "yok" }}", LogLine.Kind.WARN)
                 o.optInt("rh") <= 0 || o.optInt("h") <= 0 -> Entry.note("Giriş satırı var ama görünmüyor · $size, satır yüksekliği ${o.optInt("rh")}", LogLine.Kind.WARN)
+            }
+        }
+    }
+
+    /** Tablodaki saat başı kayıtlarını değer kağıdına aktarır (elle girilenler dahil, eski bot sistemi gibi). */
+    private fun syncSheet(view: WebView) {
+        view.evaluateJavascript("(function(){ if(!window.YB){ $helpers } return YB.tablo ? YB.tablo() : '{}'; })()") { raw ->
+            runCatching {
+                val text = org.json.JSONTokener(raw).nextValue() as? String ?: return@runCatching
+                val o = JSONObject(text)
+                val a = o.optJSONArray("satirlar") ?: return@runCatching
+                val rows = (0 until a.length()).map { i -> a.getJSONArray(i).let { r -> (0 until r.length()).map { r.getString(it) } } }
+                Sheets.syncSite(o.optString("tarih"), rows)
             }
         }
     }

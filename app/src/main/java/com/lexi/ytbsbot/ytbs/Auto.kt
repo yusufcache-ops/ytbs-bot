@@ -253,6 +253,8 @@ object Auto {
      * Ana sayfada olup giriş satırı gelmediyse (site bazen eksik yükler) bir kez daha yeniler; alarm vermez.
      */
     private suspend fun keepAlive() {
+        // Değer kağıdına hava ve sıcaklık (en çok 20 dakikada bir sorar)
+        runCatching { Sheets.fillWeather(Sheets.place(LocalDateTime.now()).first, force = false) }
         if (Page.reload()) { if (sessionLost) restored(); return }
         if (Page.loadFailed()) { Entry.note("YTBS sayfası yüklenemedi (internet bağlantısı?); sıradaki girişte yeniden denenecek.", LogLine.Kind.WARN); return }
         if (!Page.atHome()) { lost(); return }
