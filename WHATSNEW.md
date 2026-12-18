@@ -1,2 +1,3 @@
-- Değer kağıdı artık YTBS tablosundaki saat başı kayıtlarıyla da dolar (elle girilenler dahil); kağıtta düzelttiğin değere dokunulmaz
-- Hava ve sıcaklık her 20 dakikada bir Nizip için yenilenir; alınamazsa sebebi Değerler ekranında ve Günlük'te görünür
+- Değerler: hava kutusu kaldırıldı; hava otomatik gelir ve gün satırında görünür (Excel'e de yazılır)
+- Hava çekimi artık YTBS girişini bekletmiyor (giriş sırasında 18 saniyeye kadar gecikme olabiliyordu)
+- Ana ekran saniyede bir tamamen yeniden çizilmiyor; yalnızca geri sayım yazısı güncelleniyor (daha az pil ve işlemci)

@@ -240,7 +240,12 @@ object Auto {
         Entry.note("Okuma: YG ${r.yg} · OG ${r.og} · MW ${r.mw}")
         val s = Settings.load(ctx)
         return when (val res = Entry.run(r, s.kademe, s.yag, s.testMode, slot)) {
-            is Result.Saved, is Result.Tested -> { if (sessionLost) restored(); r }
+            is Result.Saved, is Result.Tested -> {
+                if (sessionLost) restored()
+                // Saat başı: o saatin sıcaklığı ve hava (giriş bittikten sonra, girişi bekletmeden)
+                if (res is Result.Saved && slot.minute == 0) scope.launch { runCatching { Sheets.fillWeather(Sheets.place(slot).first) } }
+                r
+            }
             // Entry günlüğe yazdı. Saat de kaçtı: giriş yapınca hangi saatin elle girileceği kartta görünsün
             Result.LoggedOut -> { lost(logged = true); miss(name, "Oturum kapalıydı. Giriş yaptıktan sonra elle gir."); null }
             is Result.Failed -> { miss(name, res.reason); null }

@@ -214,8 +214,10 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit, onValues: () -> Unit = 
     LaunchedEffect(Unit) { s = Settings.load(ctx) }
     var reading by remember { mutableStateOf(false) }
     // Geri sayım için saniyede bir yenile
-    var now by remember { mutableStateOf(java.time.LocalDateTime.now()) }
-    LaunchedEffect(Unit) { while (true) { now = java.time.LocalDateTime.now(); delay(1000) } }
+    val clock = remember { mutableStateOf(java.time.LocalDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { clock.value = java.time.LocalDateTime.now(); delay(1000) } }
+    // Panelin geri kalanı yalnızca dilim değişince (15 dakikada bir) yeniden çizilir; saniyelik sayaç kendi yazısında
+    val slot by remember { androidx.compose.runtime.derivedStateOf { Values.slot(clock.value) } }
 
     fun enter() {
         val r = Reading(Values.normalize(yg) ?: "", Values.normalize(og) ?: "", Values.normalize(mw) ?: "")
@@ -226,12 +228,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit, onValues: () -> Unit = 
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        val slot = Values.slot(now)
         val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 520 // tablet
-        val passed = (now.minute % 15) * 60 + now.second
-        val left = 900 - passed
-        val next = Values.slot(now.plusSeconds(left.toLong()))
-        val kalan = "${left / 60}:${"%02d".format(left % 60)}"
         val scan = Auto.scan
         // Yeni okuma gelince kutulara yansıt; okunamayan değer boş kalır (eski değer yanıltmasın)
         LaunchedEffect(scan) { if (scan != null) { yg = scan.yg ?: ""; og = scan.og ?: ""; mw = scan.mw ?: "" } }
@@ -258,11 +255,7 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit, onValues: () -> Unit = 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AppTile(28)
                 StatusBadge(Entry.busy)
-                Text(androidx.compose.ui.text.buildAnnotatedString {
-                    append(next)
-                    if (Auto.running) { pushStyle(androidx.compose.ui.text.SpanStyle(color = c.identityText)); append(" · $kalan"); pop() }
-                    else if (wide) { pushStyle(androidx.compose.ui.text.SpanStyle(color = c.inkFaint)); append(" · beklemede"); pop() }
-                }, style = LgType.version, color = c.ink, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 2.dp))
+                Countdown(clock, wide, Modifier.weight(1f).padding(start = 2.dp))
                 IconBtn(LgIcons.Chart, "Değerler", onValues)
                 IconBtn(LgIcons.ListIcon, "Günlük", onLog)
                 IconBtn(LgIcons.Settings, "Ayarlar", onSettings)
@@ -361,6 +354,19 @@ fun BotScreen(onSettings: () -> Unit, onLog: () -> Unit, onValues: () -> Unit = 
             )
         }
     }
+}
+
+/** Sıradaki giriş ve geri sayım. Saati yalnızca bu yazı okur: saniyede bir yalnızca o yeniden çizilir. */
+@Composable
+private fun Countdown(clock: androidx.compose.runtime.State<java.time.LocalDateTime>, wide: Boolean, modifier: Modifier) {
+    val c = Lg.c
+    val now = clock.value
+    val left = 900 - ((now.minute % 15) * 60 + now.second)
+    Text(androidx.compose.ui.text.buildAnnotatedString {
+        append(Values.slot(now.plusSeconds(left.toLong())))
+        if (Auto.running) { pushStyle(androidx.compose.ui.text.SpanStyle(color = c.identityText)); append(" · ${left / 60}:${"%02d".format(left % 60)}"); pop() }
+        else if (wide) { pushStyle(androidx.compose.ui.text.SpanStyle(color = c.inkFaint)); append(" · beklemede"); pop() }
+    }, style = LgType.version, color = c.ink, maxLines = 1, softWrap = false, modifier = modifier)
 }
 
 /** Giriş şeridi: YTBS giriş sayfası açıkken görünür. Kullanıcıya dokununca kutular doldurulur; doğrulama kodu ve Giriş elle. */
@@ -805,7 +811,8 @@ fun ValuesScreen(onBack: () -> Unit) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(gun.replaceFirstChar { it.uppercase() }.let { x -> x.substringBefore("· ") + "· " + x.substringAfter("· ").replaceFirstChar { it.uppercase() } },
                             style = LgType.section, color = c.ink, maxLines = 1)
-                        Text("${sheet.filled} / 24 saat dolu", style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint)
+                        Text("${sheet.filled} / 24 saat dolu · hava ${sheet.hava.ifBlank { "bekleniyor" }.lowercase(java.util.Locale.forLanguageTag("tr"))}",
+                            style = LgType.bodySm.copy(fontSize = 12.sp), color = c.inkFaint, maxLines = 1)
                     }
                     val canNext = d.isBefore(today)
                     Box(Modifier.size(36.dp).alpha(if (canNext) 1f else 0.35f).clip(RoundedCornerShape(10.dp)).background(c.brand.copy(alpha = 0.08f))
@@ -813,7 +820,6 @@ fun ValuesScreen(onBack: () -> Unit) {
                         androidx.compose.material3.Icon(LgIcons.ChevronRight, "Sonraki gün", tint = c.brandText, modifier = Modifier.size(16.dp))
                     }
                 }
-                TextBox("Hava · otomatik, istersen değiştir", sheet.hava, "otomatik doldurulur", Modifier.fillMaxWidth()) { keep(sheet.copy(hava = it.uppercase(java.util.Locale.forLanguageTag("tr")))) }
             }
 
             // Kağıt

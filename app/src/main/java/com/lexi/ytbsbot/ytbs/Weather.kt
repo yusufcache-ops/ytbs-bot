@@ -25,7 +25,6 @@ object Weather {
         95, 96, 99 -> "GÖK GÜRÜLTÜLÜ"
         else -> null
     }
-    val TEXTS = setOf("AÇIK", "AZ BULUTLU", "PARÇALI BULUTLU", "KAPALI", "SİSLİ", "ÇİSELEMELİ", "YAĞMURLU", "KARLI", "SAĞANAK YAĞIŞLI", "GÖK GÜRÜLTÜLÜ")
 
     /** Yanıtı çözer: (gün, "HH:00") -> (sıcaklık, hava). Yalnızca [now] öncesi saatler; 00:00 önceki günün 24:00'ı. */
     fun parse(json: String, now: LocalDateTime): Map<Pair<LocalDate, String>, Pair<Int, String?>> {

@@ -207,7 +207,7 @@ class YtbsBotTest {
         val base = com.lexi.ytbsbot.ytbs.Sheet(d18, mapOf("23:00" to com.lexi.ytbsbot.ytbs.SheetRow(sic = "7")), "")
         val n = S.applyWeather(base, w)
         assertEquals("7", n.row("23:00").sic); assertEquals("5", n.row("24:00").sic); assertEquals("PARÇALI BULUTLU", n.hava)
-        assertEquals("ELLE", S.applyWeather(base.copy(hava = "ELLE"), w).hava) // elle yazılan hava kalır
+        assertEquals("PARÇALI BULUTLU", S.applyWeather(base.copy(hava = "AÇIK"), w).hava) // hava hep günün son saatinden
 
         val tpl = java.io.File("src/main/assets/deger-sablonu.xlsx")
         val sh = base.copy(day = d19, rows = mapOf("01:00" to com.lexi.ytbsbot.ytbs.SheetRow("159,27", "8,2", "20", "32", "32,18", "4")), hava = "AÇIK", names = listOf("Yusuf & Co", "", ""))

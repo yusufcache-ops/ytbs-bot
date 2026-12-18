@@ -42,8 +42,6 @@ object Sheets {
 
     fun save(s: Sheet) { runCatching { file(s.day)?.writeText(encode(s)) }; version++ }
 
-    /** Kaydı olan günler, yeniden eskiye. */
-    fun days(): List<LocalDate> = dir?.listFiles()?.mapNotNull { runCatching { LocalDate.parse(it.name.removeSuffix(".json")) }.getOrNull() }?.sortedDescending() ?: emptyList()
 
     /** Botun saat başı girişini kağıda yazar. Elle girilmiş sıcaklığa dokunmaz. */
     fun record(t: LocalDateTime, r: Reading, kademe: String, yag: String) {
@@ -54,7 +52,7 @@ object Sheets {
 
     /**
      * Nizip'in saatlik sıcaklığını ve havasını o günün kağıdına yazar (PC botundaki gibi).
-     * Elle girilmiş sıcaklığa ve elle yazılmış havaya dokunmaz. Değişiklik olduysa true.
+     * Elle girilmiş sıcaklığa dokunmaz; hava, günün son saatinin havasıdır.
      */
     fun applyWeather(s: Sheet, w: Map<Pair<LocalDate, String>, Pair<Int, String?>>): Sheet {
         var rows = s.rows
@@ -64,8 +62,7 @@ object Sheets {
             if (s.row(h).sic.isBlank()) rows = rows + (h to s.row(h).copy(sic = temp.toString()))
             if (text != null) last = text
         }
-        val hava = if (last != null && (s.hava.isBlank() || s.hava in Weather.TEXTS)) last else s.hava
-        return s.copy(rows = rows, hava = hava)
+        return s.copy(rows = rows, hava = last ?: s.hava)
     }
 
     /** Son hava denemesinin durumu (Değerler ekranında görünür). */

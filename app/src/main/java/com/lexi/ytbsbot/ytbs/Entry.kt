@@ -92,10 +92,7 @@ object Entry {
             catch (e: Exception) { note("Beklenmeyen hata: ${e.message ?: e.javaClass.simpleName}", LogLine.Kind.ERROR); Result.Failed("Beklenmeyen hata, Günlük'e bak.") }
             last = Last(Values.slot(now), r, res)
             // Saat başı girişi YTBS'de doğrulandıysa değer kağıdına da yaz
-            if (res is Result.Saved && now.minute / 15 == 0) {
-                runCatching { Sheets.record(now, r, kademe, yag) }
-                runCatching { Sheets.fillWeather(Sheets.place(now).first) } // Nizip sıcaklığı ve hava
-            }
+            if (res is Result.Saved && now.minute / 15 == 0) runCatching { Sheets.record(now, r, kademe, yag) }
             return res
         } finally { busy = false; Page.quiet(false) }
     }
