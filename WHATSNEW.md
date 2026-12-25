@@ -1,1 +1,1 @@
-- YTBS sayfasında yakınlaştır, uzaklaştır ve sığdır düğmeleri artık çalışıyor; seçilen büyütme saklanır
+- YTBS sayfasında yakınlaştırma yeniden yapıldı: sayfa bozulmadan küçülüp büyür, küçültünce tablo daha fazla satır gösterir; tablonun gizlenmesi düzeldi

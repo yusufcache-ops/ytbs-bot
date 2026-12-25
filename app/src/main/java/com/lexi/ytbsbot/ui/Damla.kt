@@ -294,9 +294,15 @@ private fun Sahne() {
     val webGor by animateFloatAsState(if (ekran == Ekran.Ytbs) 1f else 0f, if (ekran == Ekran.Ytbs) tween(360, 220) else tween(120), label = "web")
     Box(Modifier.offset(424.dp, 225.dp).size(760.dp, 423.dp).graphicsLayer { alpha = webGor }
         .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))) {
+        // Ölçek: pencere 1/ölçek büyüklüğünde yerleşir, ekranda ölçek kadar küçültülür (dokunuşlar da buna göre çevrilir)
+        LaunchedEffect(Unit) { Page.loadScale(ctx) }
+        val z = Page.scale
         AndroidView(factory = { c -> Page.view(c).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } },
-            update = { it.visibility = if (ekran == Ekran.Ytbs) android.view.View.VISIBLE else android.view.View.INVISIBLE },
-            modifier = Modifier.fillMaxSize())
+            update = {
+                it.visibility = if (ekran == Ekran.Ytbs) android.view.View.VISIBLE else android.view.View.INVISIBLE
+                it.pivotX = 0f; it.pivotY = 0f; it.scaleX = z; it.scaleY = z
+            },
+            modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize((760 / z).dp, (423 / z).dp))
         if (Page.loadError.isNotBlank() && ekran == Ekran.Ytbs) Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(360.dp)) {
                 Text("Sayfa açılamadı", style = ts(17, 600, line = 26))

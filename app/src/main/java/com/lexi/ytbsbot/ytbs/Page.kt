@@ -65,7 +65,6 @@ object Page {
             override fun onPageFinished(view: WebView, url: String?) {
                 loading = false
                 CookieManager.getInstance().flush() // oturum çerezi kalıcı olsun
-                applyZoom(view) // kullanıcının seçtiği büyütme
                 view.evaluateJavascript("!!document.querySelector('input[type=password]')") {
                     atLogin = it == "true"
                     val failed = url == null || url.startsWith("chrome-error") || url.startsWith("about:")
@@ -172,32 +171,31 @@ object Page {
     }
 
     /**
-     * Sayfa büyütmesi (YTBS bölümündeki düğmeler). WebView'in kendi yakınlaştırması bu sayfada çalışmadığı için
-     * sayfanın CSS "zoom" değeri değiştirilir; değer saklanır ve her yüklemede yeniden uygulanır.
+     * Sayfa ölçeği (YTBS bölümündeki düğmeler). Sayfanın içine dokunulmaz: tarayıcı penceresi 1/ölçek kadar büyük
+     * açılır ve ekranda ölçek kadar küçültülür. Böylece site kendi düzenini bozulmadan daha geniş ve uzun bir ekrana
+     * yerleştirir (tablo kendi kaydırma alanını doğru hesaplar). Değer saklanır.
      */
-    private var zoom = Float.NaN
+    var scale by androidx.compose.runtime.mutableFloatStateOf(1f); private set
+    private var scaleLoaded = false
     private fun prefs(c: Context) = c.getSharedPreferences("sayfa", Context.MODE_PRIVATE)
-    private fun zoomValue(c: Context): Float { if (zoom.isNaN()) zoom = prefs(c).getFloat("zoom", 1f); return zoom }
-    private fun applyZoom(v: WebView) {
-        val z = zoomValue(v.context)
-        v.evaluateJavascript("(function(){ document.documentElement.style.zoom = '$z'; })()", null)
+    /** Uygulama açılınca saklanan ölçeği yükler. */
+    fun loadScale(c: Context) { if (!scaleLoaded) { scaleLoaded = true; scale = prefs(c).getFloat("olcek", 1f).coerceIn(MIN_SCALE, MAX_SCALE) } }
+    private fun applyScale(z: Float) {
+        scale = z.coerceIn(MIN_SCALE, MAX_SCALE)
+        web?.let { prefs(it.context).edit().putFloat("olcek", scale).apply() }
     }
-    private fun setZoom(z: Float) {
-        val v = web ?: return
-        zoom = z.coerceIn(0.3f, 3f)
-        prefs(v.context).edit().putFloat("zoom", zoom).apply()
-        applyZoom(v)
-    }
-    fun zoomIn() { web?.let { setZoom(zoomValue(it.context) * 1.15f) } }
-    fun zoomOut() { web?.let { setZoom(zoomValue(it.context) / 1.15f) } }
+    const val MIN_SCALE = 0.4f
+    const val MAX_SCALE = 1.6f
+    fun zoomIn() = applyScale(scale * 1.15f)
+    fun zoomOut() = applyScale(scale / 1.15f)
 
-    /** Sayfanın tamamı genişliğe sığsın. */
+    /** Sayfanın tamamı genişliğe sığsın: içerik genişliği pencereye oranlanır. */
     fun fit() {
         val v = web ?: return
-        v.evaluateJavascript("(function(){ var d = document.documentElement; d.style.zoom = '1';" +
+        v.evaluateJavascript("(function(){ var d = document.documentElement;" +
             " return window.innerWidth / Math.max(d.scrollWidth, document.body ? document.body.scrollWidth : 0); })()") { r ->
             val f = r?.toFloatOrNull()
-            if (f != null && f > 0f && f.isFinite()) setZoom(f) else applyZoom(v)
+            if (f != null && f > 0f && f.isFinite()) applyScale(scale * f)
         }
     }
 
