@@ -88,6 +88,31 @@ object Auto {
         Entry.note("Bot durduruldu.")
     }
 
+    /** Eksik dilim girilirken true (Kontrol'deki "Eksiği tamamla"). */
+    var filling by mutableStateOf(false); private set
+
+    /**
+     * Süresi geçmiş ama YTBS'de olmayan en yeni dilimi girer: o anki laptop okumasıyla, saat listesinden o dilimi seçerek.
+     * Geçmiş dilimin gerçek değeri bilinmez; sonuç Günlük'e yazılır.
+     */
+    fun fillMissing(ctx: Context) {
+        if (filling || Entry.busy) return
+        val now = LocalDateTime.now()
+        val slot = Today.missing(now).firstOrNull() ?: run { Entry.note("Eksik dilim yok."); return }
+        val day = Today.date ?: return
+        filling = true
+        scope.launch {
+            try {
+                val s = Settings.load(ctx)
+                val (scan, why) = readOnce(ctx)
+                if (scan == null || why != null) { Entry.note("$slot tamamlanamadı: ${why ?: "okunamadı"}", LogLine.Kind.ERROR); return@launch }
+                val r = Reading(scan.yg!!, scan.og!!, scan.mw!!)
+                Values.check(r)?.let { Entry.note("$slot tamamlanamadı: $it", LogLine.Kind.ERROR); return@launch }
+                Entry.run(r, s.kademe, s.yag, s.testMode, Today.timeOf(day, slot), backfill = true)
+            } finally { filling = false }
+        }
+    }
+
     /** Önceki girişe göre ani değişim: yanlış okuma olabilir, ikinci okumayla doğrulanır (PC: SUREKLILIK_TOLERANS). */
     fun suspicious(prev: Reading?, r: Reading): Boolean {
         if (prev == null) return false

@@ -82,22 +82,23 @@ object Entry {
         while (log.size > KEEP) log.removeAt(log.lastIndex)
     }
 
-    suspend fun run(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime = LocalDateTime.now()): Result {
+    suspend fun run(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime = LocalDateTime.now(), backfill: Boolean = false): Result {
         if (busy) return Result.Failed("Önceki giriş sürüyor")
         busy = true
         Page.quiet(true) // yazarken ekran klavyesi açılmasın
         try {
-            val res = try { doRun(r, kademe, yag, test, now) }
+            val res = try { doRun(r, kademe, yag, test, now, backfill) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { note("Beklenmeyen hata: ${e.message ?: e.javaClass.simpleName}", LogLine.Kind.ERROR); Result.Failed("Beklenmeyen hata, Günlük'e bak.") }
             last = Last(Values.slot(now), r, res)
             // Saat başı girişi YTBS'de doğrulandıysa değer kağıdına da yaz
+            if (res is Result.Saved) Today.mark(now)
             if (res is Result.Saved && now.minute / 15 == 0) runCatching { Sheets.record(now, r, kademe, yag) }
             return res
         } finally { busy = false; Page.quiet(false) }
     }
 
-    private suspend fun doRun(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime): Result {
+    private suspend fun doRun(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime, backfill: Boolean): Result {
         val slot = Values.slot(now)
         val started = android.os.SystemClock.elapsedRealtime()
         fun took() = "${(android.os.SystemClock.elapsedRealtime() - started + 500) / 1000} sn"
@@ -123,7 +124,7 @@ object Entry {
         // 2) Seçili dilim eskiyse ya da satır doluysa temiz sayfa
         var d = Page.js("durum()")
         val selected = d.optString("secili").takeIf { it.isNotBlank() && it != "null" }
-        if ((selected != null && selected != slot && !test) || d.optBoolean("dolu")) {
+        if ((selected != null && selected != slot && !test && !backfill) || d.optBoolean("dolu")) {
             note("Sayfa eski kalmış (seçili ${selected ?: "?"}), yenileniyor…", LogLine.Kind.WARN)
             if (!Page.reload()) return Result.Failed("Sayfa yenilenemedi")
         }
@@ -133,6 +134,13 @@ object Entry {
         if (!Page.ajaxIdle(4000)) {
             note("Sayfa meşgul (${Page.ajaxState()}), yenileniyor…", LogLine.Kind.WARN)
             if (!Page.reload()) return Result.Failed("Sayfa yenilenemedi")
+        }
+
+        // 2d) Eksik dilim: saat listesinden o dilimi seç
+        if (backfill) {
+            val why = Page.selectSlot(slot)
+            if (why != null) { note("$slot seçilemedi: $why", LogLine.Kind.ERROR); return Result.Failed("$slot saat listesinde seçilemedi: $why") }
+            note("$slot saat listesinden seçildi (eksik dilim).")
         }
 
         // 2c) Testte "+" basılmadığı için sayfada seçili saat, o anki saatten farklı olabilir (ör. saat 00:51, seçili 01:00).

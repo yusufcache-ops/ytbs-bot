@@ -111,11 +111,38 @@ window.YB = (function () {
       }
       return JSON.stringify({ bulundu: false });
     },
+    // Giriş satırındaki saat listesinden dilimi seçer (eksik dilimi sonradan girmek için).
+    // PrimeFaces listesi: etikete tıklanınca açılan paneldeki öğeye tıklanır; olmazsa gizli <select> değiştirilir.
+    zamanSec: function (dilim) {
+      var s = satir(); if (!s) return JSON.stringify({ ok: false, neden: 'satır yok' });
+      if (seciliZaman(s) === dilim) return JSON.stringify({ ok: true });
+      var es = function (t) { t = (t || '').trim(); return t.length == 4 ? '0' + t : t; };
+      var lab = s.querySelector('.ui-selectonemenu-label');
+      if (lab) {
+        var kutu = lab.closest('.ui-selectonemenu'), id = kutu && kutu.id;
+        lab.click();
+        var panel = id ? document.getElementById(id + '_panel') : null;
+        var li = Array.prototype.slice.call((panel || document).querySelectorAll('.ui-selectonemenu-item, li'))
+          .filter(function (x) { return es(x.getAttribute('data-label') || x.textContent) === dilim; })[0];
+        if (li) { li.click(); return JSON.stringify({ ok: true, yol: 'liste' }); }
+        lab.click();
+      }
+      var sel = s.querySelectorAll('select');
+      for (var j = 0; j < sel.length; j++) {
+        for (var k = 0; k < sel[j].options.length; k++) {
+          if (es(sel[j].options[k].text) === dilim) {
+            sel[j].selectedIndex = k; sel[j].dispatchEvent(new Event('change', { bubbles: true }));
+            return JSON.stringify({ ok: true, yol: 'select' });
+          }
+        }
+      }
+      return JSON.stringify({ ok: false, neden: dilim + ' listede yok' });
+    },
     // Tablodaki saat başı kayıtları ve sayfadaki tarih (değer kağıdını tamamlamak için)
     tablo: function () {
       var tarih = null, ins = document.querySelectorAll('input');
       for (var j = 0; j < ins.length; j++) { var v = (ins[j].value || '').trim(); if (/^\d{2}\.\d{2}\.\d{4}$/.test(v)) { tarih = v; break; } }
-      var out = [], trs = document.querySelectorAll('tr');
+      var out = [], tumu = [], trs = document.querySelectorAll('tr');
       for (var i = 0; i < trs.length; i++) {
         var tr = trs[i]; if (tr.querySelector('input[type=text]')) continue;
         var td = tr.querySelectorAll(':scope > td'); if (td.length < 11) continue;
@@ -123,11 +150,12 @@ window.YB = (function () {
         for (var k = 0; k < h.length; k++) {
           var z = h[k]; if (!ZAMAN.test(z) || h.length <= k + 10) continue;
           z = z.length == 4 ? '0' + z : z;
+          tumu.push(z);
           if (/:00$/.test(z)) out.push([z].concat(h.slice(k + 1, k + 11)));
           break;
         }
       }
-      return JSON.stringify({ tarih: tarih, satirlar: out });
+      return JSON.stringify({ tarih: tarih, satirlar: out, tumu: tumu });
     },
     // Açık hata penceresi / mesaj var mı (teşhis)
     mesajlar: function () {

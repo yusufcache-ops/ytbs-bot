@@ -1,6 +1,8 @@
 package com.lexi.ytbsbot.data
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
@@ -21,6 +23,8 @@ data class Account(val name: String, val user: String, val pass: String)
 object Accounts {
     private const val ALIAS = "ytbs-hesaplar"
     private const val FILE = "hesaplar.bin"
+    /** Liste değişince artar: açık ekranlar yeniden okusun. */
+    var version by androidx.compose.runtime.mutableIntStateOf(0); private set
 
     /** Her satır bir kullanıcı; alanlar Base64 (şifrede her karakter olabilir). */
     internal fun encode(list: List<Account>): String = list.joinToString("\n") { a ->
@@ -52,6 +56,7 @@ object Accounts {
     fun save(ctx: Context, list: List<Account>): Boolean = runCatching {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         File(ctx.filesDir, FILE).writeBytes(c.iv + c.doFinal(encode(list).toByteArray()))
+        version++
         true
     }.getOrDefault(false)
 }

@@ -1,6 +1,8 @@
 package com.lexi.ytbsbot.ocr
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,6 +24,16 @@ object Laptop {
     private const val FIND_SAY = "YTBS-EKRAN"
 
     data class Found(val host: String, val name: String)
+
+    /** Son bağlantı denemesinin sonucu (ana ekrandaki "Laptop bağlı / koptu"); null: henüz denenmedi. */
+    var ok by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+    /** Son başarılı okumanın saati ("14:03"). */
+    var lastOkAt by androidx.compose.runtime.mutableStateOf("")
+    private fun <T> note(r: Result<T>): Result<T> {
+        ok = r.isSuccess
+        if (r.isSuccess) lastOkAt = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        return r
+    }
 
     /** "192.168.1.20" ya da "192.168.1.20:8765" -> temel adres. */
     fun base(host: String): String {
@@ -47,7 +59,8 @@ object Laptop {
         (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 4000; readTimeout = 8000; useCaches = false }
 
     /** Laptopun o anki ekran görüntüsü. Hata olursa sebebi mesajda. */
-    suspend fun fetch(host: String, key: String): Result<Bitmap> = withContext(Dispatchers.IO) {
+    suspend fun fetch(host: String, key: String): Result<Bitmap> = note(fetchRaw(host, key))
+    private suspend fun fetchRaw(host: String, key: String): Result<Bitmap> = withContext(Dispatchers.IO) {
         var c: HttpURLConnection? = null
         try {
             c = open("${base(host)}/ekran.png?k=${java.net.URLEncoder.encode(key.trim(), "UTF-8")}")
@@ -62,7 +75,8 @@ object Laptop {
     }
 
     /** Bağlantıyı dener: laptopun adı ya da hata. */
-    suspend fun check(host: String, key: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun check(host: String, key: String): Result<String> = note(checkRaw(host, key))
+    private suspend fun checkRaw(host: String, key: String): Result<String> = withContext(Dispatchers.IO) {
         try {
             val c = open("${base(host)}/durum?k=${java.net.URLEncoder.encode(key.trim(), "UTF-8")}")
             when (val code = c.responseCode) {

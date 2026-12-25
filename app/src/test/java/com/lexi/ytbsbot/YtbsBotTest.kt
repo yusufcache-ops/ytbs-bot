@@ -233,4 +233,22 @@ class YtbsBotTest {
         assertEquals("", n.row("22:00").kademe)    // sitede boş: boş kalır
         assertEquals("31,99", n.row("22:00").og)
     }
+
+    @Test fun gununDilimleri() {
+        val T = com.lexi.ytbsbot.ytbs.Today
+        assertEquals("00:15", T.slotName(1)); assertEquals("11:45", T.slotName(47)); assertEquals("24:00", T.slotName(96))
+        val d = java.time.LocalDate.of(2026, 12, 25)
+        val t = d.atTime(14, 7)
+        assertEquals(56, T.due(t))                     // 14:00 dahil 56 dilim geçti
+        assertEquals(55, T.due(d.atTime(14, 2)))       // 14:00'a 4 dk pay
+        T.update(d, (1..56).map(T::slotName).toSet() - "11:45")
+        assertEquals(listOf("11:45"), T.missing(t))
+        T.mark(d.atTime(11, 45))
+        assertTrue(T.missing(t).isEmpty())
+        assertEquals(d to "24:00", T.place(d.plusDays(1).atTime(0, 3)))
+        assertEquals(d.plusDays(1).atStartOfDay(), T.timeOf(d, "24:00"))
+        assertEquals(d.atTime(11, 45), T.timeOf(d, "11:45"))
+        T.update(d.minusDays(1), emptySet())
+        assertTrue(T.missing(t).isEmpty())             // tablo başka günün: eksik sayılmaz
+    }
 }

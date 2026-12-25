@@ -36,6 +36,10 @@ object Page {
     @Volatile var loading = false; private set
     /** Açık sayfa giriş sayfası mı (şifre kutusu var)? Ana ekrandaki "Giriş" şeridi buna göre görünür. */
     var atLogin by androidx.compose.runtime.mutableStateOf(false); private set
+    /** YTBS ana sayfası açık mı (ana ekrandaki "YTBS açık / kapalı" çipi)? null: henüz yüklenmedi. */
+    var ytbsOk by androidx.compose.runtime.mutableStateOf<Boolean?>(null); private set
+    /** Görünür sayfa yüklenemediyse sebebi (ağ hatası), yoksa "". */
+    var loadError by androidx.compose.runtime.mutableStateOf(""); private set
 
     fun view(ctx: Context): WebView = web ?: QuietWebView(ctx.applicationContext).also { w ->
         helpers = ctx.assets.open("ytbs.js").bufferedReader().readText()
@@ -55,10 +59,18 @@ object Page {
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
         w.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) { loading = true }
+            override fun onReceivedError(view: WebView, req: android.webkit.WebResourceRequest, err: android.webkit.WebResourceError) {
+                if (req.isForMainFrame) { loadError = err.description?.toString() ?: "bağlantı hatası"; ytbsOk = false }
+            }
             override fun onPageFinished(view: WebView, url: String?) {
                 loading = false
                 CookieManager.getInstance().flush() // oturum çerezi kalıcı olsun
-                view.evaluateJavascript("!!document.querySelector('input[type=password]')") { atLogin = it == "true" }
+                view.evaluateJavascript("!!document.querySelector('input[type=password]')") {
+                    atLogin = it == "true"
+                    val failed = url == null || url.startsWith("chrome-error") || url.startsWith("about:")
+                    ytbsOk = !failed && !atLogin && url?.substringBefore('?')?.substringBefore(';')?.endsWith("/ytbs/YTBSAnaSayfa.jsf", true) == true
+                    if (!failed) loadError = ""
+                }
                 if (url?.contains("YTBSAnaSayfa", true) == true) {
                     view.postDelayed({ probe(view) }, 8000) // tablo sayfadan sonra gelebilir
                     view.postDelayed({ syncSheet(view) }, 4000); view.postDelayed({ syncSheet(view) }, 12_000)
@@ -107,6 +119,9 @@ object Page {
                 val a = o.optJSONArray("satirlar") ?: return@runCatching
                 val rows = (0 until a.length()).map { i -> a.getJSONArray(i).let { r -> (0 until r.length()).map { r.getString(it) } } }
                 Sheets.syncSite(o.optString("tarih"), rows)
+                val tumu = o.optJSONArray("tumu")
+                val d = runCatching { java.time.LocalDate.parse(o.optString("tarih"), java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrNull()
+                if (d != null && tumu != null) Today.update(d, (0 until tumu.length()).map { tumu.getString(it) }.toSet())
             }
         }
     }
@@ -145,6 +160,18 @@ object Page {
 
     /** Şu an ana sayfada mıyız? Oturum düşünce site giriş sayfasına yönlendirir (PC botundaki ölçüt). */
     suspend fun atHome(): Boolean = js("durum()").optString("url").substringBefore('?').substringBefore(';').endsWith("/ytbs/YTBSAnaSayfa.jsf", ignoreCase = true)
+
+    /** Giriş satırında [slot] dilimini seçer (eksiği tamamlamak için). Olmadıysa sebebi, olduysa null. */
+    suspend fun selectSlot(slot: String): String? {
+        val r = js("zamanSec('$slot')")
+        if (!r.optBoolean("ok")) return r.optString("neden").ifBlank { "saat seçilemedi" }
+        delay(600); ajaxIdle(6000)
+        val sel = js("durum()").optString("secili")
+        return if (sel == slot) null else "saat listesi $slot yerine ${sel.ifBlank { "?" }} gösteriyor"
+    }
+
+    /** Sayfayı yeniden yükler (ana ekrandaki yenile; ağ hatasından sonra). */
+    fun retry() { loadError = ""; web?.loadUrl(HOME) }
 
     /** Giriş sayfasındaki kullanıcı adı ve şifre kutularını doldurur. Olmadıysa sebebi, olduysa null. */
     suspend fun fillLogin(user: String, pass: String): String? {
