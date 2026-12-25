@@ -1,5 +1,1 @@
-- Yeni tasarım: Tek damla (tablet yatay). Ortadaki damla seçilen bölüme göre panele dönüşür
-- Ana ekranda günün 96 çeyreğini gösteren halka, sıradaki girişe doğru yükselen su, laptop ve YTBS durumu
-- Eksiği tamamla: kaçan en yeni çeyreği o anki okumayla, YTBS saat listesinden seçerek girer
-- Yeni bölümler: Günlük, YTBS kullanıcıları, Güncellemeler, İzinler; Ayarlar'da laptop adresi, anahtar ve Bul
-- Elle giriş Kontrol panelinde; Değerler'de satır düzeltme, özet satırları, vardiya isimleri ve Excel duruyor
+- YTBS bölümünde yakınlaştır, uzaklaştır ve sayfayı sığdır düğmeleri (iki parmakla yakınlaştırma da çalışır)

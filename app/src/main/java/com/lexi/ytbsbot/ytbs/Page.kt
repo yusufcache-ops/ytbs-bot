@@ -170,6 +170,23 @@ object Page {
         return if (sel == slot) null else "saat listesi $slot yerine ${sel.ifBlank { "?" }} gösteriyor"
     }
 
+    /** Yakınlaştır / uzaklaştır (YTBS bölümündeki düğmeler). */
+    fun zoomIn() { web?.zoomIn() }
+    fun zoomOut() { web?.zoomOut() }
+
+    /** Sayfanın tamamı genişliğe sığsın. */
+    @Suppress("DEPRECATION")
+    fun fit() {
+        val v = web ?: return
+        v.evaluateJavascript("Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0)") { r ->
+            val css = r?.toFloatOrNull() ?: return@evaluateJavascript
+            if (css <= 0f || v.width <= 0) return@evaluateJavascript
+            val want = v.width / css
+            val now = v.scale
+            if (now > 0f) v.zoomBy((want / now).coerceIn(0.02f, 50f))
+        }
+    }
+
     /** Sayfayı yeniden yükler (ana ekrandaki yenile; ağ hatasından sonra). */
     fun retry() { loadError = ""; web?.loadUrl(HOME) }
 

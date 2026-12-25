@@ -949,6 +949,9 @@ private fun YtbsPaneli(yonet: () -> Unit) {
         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(30.dp)).background(Color.White)) {
             Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 24.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("ytbs.teias.gov.tr", style = ts(16, color = Soluk), modifier = Modifier.weight(1f))
+                YuvarlakDugme("M5 10h10", "Uzaklaştır", bg = Color.Transparent) { Page.zoomOut() }
+                YuvarlakDugme("M10 5v10M5 10h10", "Yakınlaştır", bg = Color.Transparent) { Page.zoomIn() }
+                YuvarlakDugme("M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4", "Sayfayı sığdır", bg = Color.Transparent) { Page.fit() }
                 YuvarlakDugme(Ik.don, "Sayfayı yenile", bg = Color.Transparent) { Page.retry() }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Zemin))
