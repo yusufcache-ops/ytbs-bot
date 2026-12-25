@@ -65,6 +65,7 @@ object Page {
             override fun onPageFinished(view: WebView, url: String?) {
                 loading = false
                 CookieManager.getInstance().flush() // oturum çerezi kalıcı olsun
+                applyZoom(view) // kullanıcının seçtiği büyütme
                 view.evaluateJavascript("!!document.querySelector('input[type=password]')") {
                     atLogin = it == "true"
                     val failed = url == null || url.startsWith("chrome-error") || url.startsWith("about:")
@@ -170,20 +171,33 @@ object Page {
         return if (sel == slot) null else "saat listesi $slot yerine ${sel.ifBlank { "?" }} gösteriyor"
     }
 
-    /** Yakınlaştır / uzaklaştır (YTBS bölümündeki düğmeler). */
-    fun zoomIn() { web?.zoomIn() }
-    fun zoomOut() { web?.zoomOut() }
+    /**
+     * Sayfa büyütmesi (YTBS bölümündeki düğmeler). WebView'in kendi yakınlaştırması bu sayfada çalışmadığı için
+     * sayfanın CSS "zoom" değeri değiştirilir; değer saklanır ve her yüklemede yeniden uygulanır.
+     */
+    private var zoom = Float.NaN
+    private fun prefs(c: Context) = c.getSharedPreferences("sayfa", Context.MODE_PRIVATE)
+    private fun zoomValue(c: Context): Float { if (zoom.isNaN()) zoom = prefs(c).getFloat("zoom", 1f); return zoom }
+    private fun applyZoom(v: WebView) {
+        val z = zoomValue(v.context)
+        v.evaluateJavascript("(function(){ document.documentElement.style.zoom = '$z'; })()", null)
+    }
+    private fun setZoom(z: Float) {
+        val v = web ?: return
+        zoom = z.coerceIn(0.3f, 3f)
+        prefs(v.context).edit().putFloat("zoom", zoom).apply()
+        applyZoom(v)
+    }
+    fun zoomIn() { web?.let { setZoom(zoomValue(it.context) * 1.15f) } }
+    fun zoomOut() { web?.let { setZoom(zoomValue(it.context) / 1.15f) } }
 
     /** Sayfanın tamamı genişliğe sığsın. */
-    @Suppress("DEPRECATION")
     fun fit() {
         val v = web ?: return
-        v.evaluateJavascript("Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0)") { r ->
-            val css = r?.toFloatOrNull() ?: return@evaluateJavascript
-            if (css <= 0f || v.width <= 0) return@evaluateJavascript
-            val want = v.width / css
-            val now = v.scale
-            if (now > 0f) v.zoomBy((want / now).coerceIn(0.02f, 50f))
+        v.evaluateJavascript("(function(){ var d = document.documentElement; d.style.zoom = '1';" +
+            " return window.innerWidth / Math.max(d.scrollWidth, document.body ? document.body.scrollWidth : 0); })()") { r ->
+            val f = r?.toFloatOrNull()
+            if (f != null && f > 0f && f.isFinite()) setZoom(f) else applyZoom(v)
         }
     }
 

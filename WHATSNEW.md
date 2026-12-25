@@ -1,1 +1,1 @@
-- YTBS bölümünde yakınlaştır, uzaklaştır ve sayfayı sığdır düğmeleri (iki parmakla yakınlaştırma da çalışır)
+- YTBS sayfasında yakınlaştır, uzaklaştır ve sığdır düğmeleri artık çalışıyor; seçilen büyütme saklanır
