@@ -1,1 +1,1 @@
-- YTBS sayfasında yakınlaştırma yeniden yapıldı: sayfa bozulmadan küçülüp büyür, küçültünce tablo daha fazla satır gösterir; tablonun gizlenmesi düzeldi
+- YTBS sayfasında tarih ve trafo merkezi listeleri açılıp hemen kapanıyordu; düzeldi (klavye açılınca ekran artık küçülmüyor)

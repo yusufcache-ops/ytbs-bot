@@ -169,11 +169,14 @@ private fun olcu(e: Ekran): List<Int> = when (e) {
     else -> listOf(1152, 548, 132, 48)
 }
 
+/** YTBS ekranı açıkken klavye sahneyi küçültmesin: küçülme sayfaya "boyut değişti" der, YTBS açılır listeleri (tarih, TM) hemen kapatır. */
+private var ytbsEkranda by mutableStateOf(false)
+
 /** Tasarım ölçüsündeki sahneyi ekrana sığdırır. */
 @Composable
 fun DamlaApp() {
     Box(Modifier.fillMaxSize().background(Zemin)) {
-        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().then(if (ytbsEkranda) Modifier else Modifier.imePadding()), contentAlignment = Alignment.Center) {
             val k = min(maxWidth.value / 1280f, maxHeight.value / 800f)
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density * k, 1f)) {
@@ -189,6 +192,7 @@ private fun Sahne() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var ekran by rememberSaveable { mutableStateOf(Ekran.Ana) }
+    SideEffect { ytbsEkranda = ekran == Ekran.Ytbs }
     var onceki by remember { mutableIntStateOf(0) }
     var kulDon by remember { mutableStateOf(Ekran.Ayarlar) }
     fun git(e: Ekran) { onceki = ekran.tab; ekran = e }
