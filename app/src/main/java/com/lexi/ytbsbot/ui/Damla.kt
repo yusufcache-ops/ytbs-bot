@@ -33,6 +33,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -382,8 +384,30 @@ private fun Baslik(ekran: Ekran, durum: Durum, eksikler: List<String>, ana: Bool
             Cip(if (Laptop.ok == null) "Laptop bekleniyor" else if (l) "Laptop bağlı" else "Laptop koptu", l)
             val y = Page.ytbsOk != false && !Page.atLogin
             Cip(if (Page.ytbsOk == null) "YTBS açılıyor" else if (y) "YTBS açık" else "YTBS kapalı", y)
+            if (ekran == Ekran.Ana) PingCip()
         }
     }
+}
+
+/** Ana ekranda 5 sn'de bir gecikme: internet (Google) ve YTBS. İlk ölçüme kadar "…", ulaşılamazsa "yok". */
+@Composable
+private fun PingCip() {
+    var g by remember { mutableStateOf<Long?>(null) }
+    var y by remember { mutableStateOf<Long?>(null) }
+    var olculdu by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            coroutineScope {
+                val a = async { com.lexi.ytbsbot.ytbs.Ping.measure(com.lexi.ytbsbot.ytbs.Ping.GOOGLE) }
+                val b = async { com.lexi.ytbsbot.ytbs.Ping.measure(com.lexi.ytbsbot.ytbs.Ping.YTBS) }
+                g = a.await(); y = b.await()
+            }
+            olculdu = true; kotlinx.coroutines.delay(5000)
+        }
+    }
+    fun f(v: Long?) = if (!olculdu) "…" else v?.let { "$it ms" } ?: "yok"
+    val gg = g; val yy = y
+    Cip("İnternet ${f(gg)} · YTBS ${f(yy)}", !olculdu || (gg != null && yy != null && gg < 300 && yy < 300))
 }
 
 @Composable

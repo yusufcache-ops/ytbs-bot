@@ -1,1 +1,1 @@
-- YTBS sayfasında açılır listeler (Merkez, trafo merkezi) ve tarih kutusu açılmıyordu: bunlara dokununca artık klavye açılmıyor, liste açık kalıyor
+- Ana ekrana gecikme sayacı eklendi: internet (Google) ve YTBS için ms, 5 saniyede bir yenilenir
