@@ -1,1 +1,1 @@
-- YTBS sayfasında tarih ve trafo merkezi listeleri açılıp hemen kapanıyordu; düzeldi (klavye açılınca ekran artık küçülmüyor)
+- YTBS sayfasında açılır listeler (Merkez, trafo merkezi) ve tarih kutusu açılmıyordu: bunlara dokununca artık klavye açılmıyor, liste açık kalıyor

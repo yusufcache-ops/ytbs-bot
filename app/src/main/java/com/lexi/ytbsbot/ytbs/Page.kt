@@ -31,6 +31,19 @@ private class QuietWebView(ctx: Context) : WebView(ctx) {
 object Page {
     const val HOME = "https://ytbs.teias.gov.tr/ytbs/YTBSAnaSayfa.jsf"
 
+    /**
+     * Açılır liste (Merkez, TM, saat) ve tarih kutularına dokununca klavye açılmasın.
+     * Klavye açılınca sayfanın görünen alanı değişiyor, YTBS de bunu "boyut değişti" sayıp listeyi hemen kapatıyor.
+     */
+    private const val LISTE_KLAVYESIZ = """(function(){ if (window.__ybListe) return; window.__ybListe = 1;
+      var S = '.ui-selectonemenu input, .ui-selectonemenu-filter, .ui-selectcheckboxmenu input, .ui-selectcheckboxmenu-filter, .ui-calendar input, .ui-datepicker input, .hasDatepicker';
+      function kapat(e) { var t = e.target; if (t && t.matches && t.matches(S)) t.setAttribute('inputmode', 'none'); }
+      function dokun(e) { var k = e.target && e.target.closest && e.target.closest('.ui-selectonemenu, .ui-selectcheckboxmenu, .ui-calendar, .ui-datepicker');
+        if (k) { var l = k.querySelectorAll('input'); for (var i = 0; i < l.length; i++) l[i].setAttribute('inputmode', 'none'); }
+        var f = document.querySelectorAll('.ui-selectonemenu-filter, .ui-selectcheckboxmenu-filter'); for (var j = 0; j < f.length; j++) f[j].setAttribute('inputmode', 'none'); }
+      document.addEventListener('pointerdown', dokun, true); document.addEventListener('touchstart', dokun, true); document.addEventListener('focusin', kapat, true);
+    })()"""
+
     private var web: QuietWebView? = null
     private var helpers = ""
     @Volatile var loading = false; private set
@@ -65,6 +78,7 @@ object Page {
             override fun onPageFinished(view: WebView, url: String?) {
                 loading = false
                 CookieManager.getInstance().flush() // oturum çerezi kalıcı olsun
+                view.evaluateJavascript(LISTE_KLAVYESIZ, null)
                 view.evaluateJavascript("!!document.querySelector('input[type=password]')") {
                     atLogin = it == "true"
                     val failed = url == null || url.startsWith("chrome-error") || url.startsWith("about:")
