@@ -251,4 +251,11 @@ class YtbsBotTest {
         T.update(d.minusDays(1), emptySet())
         assertTrue(T.missing(t).isEmpty())             // tablo başka günün: eksik sayılmaz
     }
+
+    @Test fun negativeMwEnteredPositive() {
+        assertEquals("8,1", com.lexi.ytbsbot.ytbs.Values.positive("-8,1"))
+        assertEquals("8,1", com.lexi.ytbsbot.ytbs.Values.positive(" - 8,1"))
+        assertEquals("8,1", com.lexi.ytbsbot.ytbs.Values.positive("8,1"))
+        assertNull(com.lexi.ytbsbot.ytbs.Values.check(com.lexi.ytbsbot.ytbs.Reading("160,5", "33,2", "-8,1")))
+    }
 }

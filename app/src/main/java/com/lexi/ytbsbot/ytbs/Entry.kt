@@ -82,7 +82,8 @@ object Entry {
         while (log.size > KEEP) log.removeAt(log.lastIndex)
     }
 
-    suspend fun run(r: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime = LocalDateTime.now(), backfill: Boolean = false): Result {
+    suspend fun run(okunan: Reading, kademe: String, yag: String, test: Boolean, now: LocalDateTime = LocalDateTime.now(), backfill: Boolean = false): Result {
+        val r = okunan.copy(mw = Values.positive(okunan.mw)) // eksi MW YTBS'ye artı girilir
         if (busy) return Result.Failed("Önceki giriş sürüyor")
         busy = true
         Page.quiet(true) // yazarken ekran klavyesi açılmasın

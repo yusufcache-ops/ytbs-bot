@@ -1,1 +1,1 @@
-- Ana ekrana gecikme sayacı eklendi: internet (Google) ve YTBS için ms, 5 saniyede bir yenilenir
+- SCADA'da MW eksiye düştüğünde YTBS'ye artı girilir (-8 MW → 8 MW)

@@ -14,11 +14,14 @@ object Values {
 
     fun number(v: String): Double? = v.trim().replace(',', '.').toDoubleOrNull()
 
+    /** SCADA'da MW bazen eksiye düşüyor; YTBS'ye artı girilir: "-8,1" -> "8,1". */
+    fun positive(v: String): String = v.trim().removePrefix("-").trim()
+
     /** Makul aralıkta mı? (PC botundaki sınırlar.) */
     fun check(r: Reading): String? {
         val yg = number(r.yg) ?: return "YG sayı değil"
         val og = number(r.og) ?: return "OG sayı değil"
-        val mw = number(r.mw) ?: return "MW sayı değil"
+        val mw = number(positive(r.mw)) ?: return "MW sayı değil"
         if (yg !in 120.0..175.0) return "YG aralık dışı ($yg)"
         if (og !in 25.0..40.0) return "OG aralık dışı ($og)"
         if (mw !in 0.0..40.0) return "MW aralık dışı ($mw)"
